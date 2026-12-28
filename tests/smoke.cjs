@@ -56,7 +56,7 @@ async function check() {
     assert.deepEqual(await stats(), snapshot)
     await page.click('#again')
     await page.keyboard.down('Shift')
-    await page.waitForFunction(() => game.player.boost < 0.94)
+    await page.waitForFunction(() => game.player.boosting && game.player.speed > 16)
     await page.keyboard.up('Shift')
     await page.keyboard.down('Space')
     await page.waitForFunction(() => game.marks.length > 0)
@@ -79,6 +79,14 @@ async function check() {
     await page.keyboard.down('w')
     await page.waitForFunction(() => game.player.y > -848)
     await page.keyboard.up('w')
+    await page.keyboard.down('Shift')
+    await page.waitForFunction(() => game.player.y > -755 && game.player.speed > 28)
+    assert.equal(await page.evaluate(() => game.player.boosting), true)
+    await page.keyboard.down('Space')
+    await page.waitForFunction(() => !game.player.boosting)
+    await page.keyboard.up('Space')
+    await page.waitForFunction(() => game.player.boosting, null, { timeout: 500 })
+    await page.keyboard.up('Shift')
     await page.keyboard.press('c')
     assert.equal(await page.evaluate(() => game.high), true)
     await page.keyboard.press('Tab')
@@ -92,9 +100,35 @@ async function check() {
     await page.keyboard.press('Escape')
     await page.click('#home')
     assert.equal(await page.evaluate(() => state), 'title')
+    assert.equal(await page.evaluate(() => chapelImage.naturalWidth > 1000), true)
+    await page.click('#rush')
+    await page.keyboard.press('Tab')
+    assert.equal(await page.isDisabled('#travel'), true)
+    await page.click('#closeMap')
+    assert.equal(await page.evaluate(() => game.race), 0)
+    await page.keyboard.down('Shift')
+    await page.waitForFunction(() => game.gate === 1, null, { timeout: 7000 })
+    await page.keyboard.up('Shift')
+    // Check each remaining gate and the race record without relying on random traffic.
+    await page.evaluate(() => {
+      game.people = []
+      game.race = 24
+      while (game.gate < course.length) {
+        const gate = course[game.gate]
+        Object.assign(game.player, { x: gate.x, y: gate.y, vx: 0, vy: 0 })
+        update(0.01)
+        if (gate === course[game.gate]) throw Error('gate did not advance')
+      }
+    })
+    await page.waitForSelector('#results', { state: 'visible' })
+    assert.equal(await page.textContent('#heading'), 'Gold!')
+    assert.equal(await page.textContent('#record'), '000400')
+    assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.rush')) >= 24))
+    await page.click('#again')
+    assert.deepEqual(await page.evaluate(() => [game.mode, game.gate, game.race]), ['rush', 0, 0])
     assert.deepEqual(errors, [])
     console.log(
-      'Passed tutorial, mute, 3D ride, scoring, pause, boost, skid, results, restart, local best, free ride, camera and map travel',
+      'Passed tutorial, mute, 3D ride, scoring, pause, unlimited boost, skid, results, restart, local best, free ride, camera, map travel, church texture and Campus Rush',
     )
   } finally {
     await browser.close()

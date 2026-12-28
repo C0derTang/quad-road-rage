@@ -47,6 +47,29 @@ const Guide = (() => {
     c.stroke()
     c.restore()
   }
+  function route(c, g, X, Y) {
+    if (g.mode !== 'rush') return
+    c.save()
+    c.beginPath()
+    c.moveTo(X(g.player.x), Y(g.player.y))
+    for (const gate of course.slice(g.gate)) c.lineTo(X(gate.x), Y(gate.y))
+    c.strokeStyle = '#342750'
+    c.lineWidth = 5
+    c.stroke()
+    c.strokeStyle = gold
+    c.lineWidth = 2.5
+    c.stroke()
+    for (let i = g.gate; i < course.length; i++) {
+      const { x, y } = course[i]
+      c.fillStyle = i === g.gate ? gold : 'white'
+      c.strokeStyle = ink
+      c.beginPath()
+      c.arc(X(x), Y(y), i === g.gate ? 7 : 4, 0, TAU)
+      c.fill()
+      c.stroke()
+    }
+    c.restore()
+  }
   function radar(g) {
     init()
     const p = g.player,
@@ -58,6 +81,12 @@ const Guide = (() => {
     c.rotate(-g.view - Math.PI / 2)
     c.scale(1.45, 1.45)
     c.drawImage(base, west - p.x, north - p.y)
+    route(
+      c,
+      g,
+      (x) => x - p.x,
+      (y) => y - p.y,
+    )
     for (let b of g.people) {
       if (b.air > 0) continue
       c.beginPath()
@@ -83,6 +112,7 @@ const Guide = (() => {
     const X = (x) => w / 2 + (x - center.x) * scale,
       Y = (y) => h / 2 + (y - center.y) * scale
     c.drawImage(base, X(west), Y(north), base.width * scale, base.height * scale)
+    if (lastState !== 'title') route(c, game, X, Y)
     c.font = 'bold 13px system-ui'
     c.textAlign = 'center'
     labels = []
@@ -154,13 +184,20 @@ const Guide = (() => {
     zoom = 1
     center = { x: (west + east) / 2, y: (north + south) / 2 }
     choose(lastState === 'title' ? places[0] : { ...game.player, name: 'Your location' })
-    get('travel').textContent = lastState === 'title' ? 'Free ride here' : 'Ride here'
+    const racing = lastState !== 'title' && game.mode === 'rush'
+    get('travel').disabled = racing
+    get('travel').textContent = racing
+      ? 'Racing'
+      : lastState === 'title'
+        ? 'Free ride here'
+        : 'Ride here'
   }
   function close() {
     changeState(lastState)
     last = performance.now()
   }
   get('travel').onclick = () => {
+    if (lastState !== 'title' && game.mode === 'rush') return
     const [x, y] = Campus.clearSpot(selected.x, selected.y)
     if (lastState === 'title') start('free', { x, y, angle: selected.angle })
     else {

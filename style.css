@@ -372,6 +372,9 @@ strong {
   background: var(--ink);
   padding: 3px;
 }
+#boost.active {
+  color: #49f4f2;
+}
 #boost i {
   height: 0.85em;
   display: block;
@@ -584,13 +587,14 @@ body:is([data-state='over'], [data-state='paused']) header {
 nav {
   display: flex;
   justify-content: center;
-  gap: 1.45em;
+  gap: min(2.4vw, 2.7vh);
   margin-top: 3.3vh;
 }
 nav button.panel {
   height: 2.35em;
-  font-size: min(2.3vh, 1.95vw);
-  padding: 0 1.14em;
+  white-space: nowrap;
+  font-size: min(2.05vh, 1.6vw);
+  padding: 0 0.69em;
 }
 nav button:hover,
 #pauseMap:hover,
@@ -780,7 +784,7 @@ body[data-mode='free'] #timer {
     transform: translate(-50%, -45%);
   }
   nav button.panel {
-    font-size: 2.25vw;
+    font-size: 2.05vw;
   }
   #mapContent {
     flex-direction: column;
@@ -831,7 +835,7 @@ body[data-mode='free'] #timer {
     margin-top: 1vh;
   }
   nav button.panel {
-    font-size: 3.75vw;
+    font-size: 3.08vw;
   }
   body[data-mode='tutorial'] #timer,
   body[data-mode='free'] #timer {
@@ -873,7 +877,7 @@ body[data-mode='free'] #timer {
     margin-top: 4vh;
   }
   nav button.panel {
-    font-size: 3.1vh;
+    font-size: 2.32vh;
   }
   #lesson {
     max-width: 44%;
@@ -1000,4 +1004,17 @@ body[data-mode='tutorial'] #osm {
   #modal {
     font-size: 3.1vh;
   }
+}
+
+#rush {
+  color: var(--yellow);
+}
+#travel:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+body[data-mode='rush'] #timer {
+  font-size: 1.12em;
+  line-height: 2.45;
+  height: 2.5em;
 }

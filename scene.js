@@ -3,13 +3,15 @@ const World = (() => {
   const T = THREE
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(58, 1, 0.08, 430)
-  const sun = new T.DirectionalLight(0xffeed9, 2.12)
-  const light = new T.HemisphereLight(0xfff9ed, 0xffe2cf, 1.74)
+  const sun = new T.DirectionalLight(0xffedcf, 2.37)
+  const light = new T.HemisphereLight(0xe5efff, 0xf8dac2, 1.68)
   const dummy = new T.Object3D(),
     V = new T.Vector3(),
     up = new T.Vector3(0, 1, 0)
   const material = new T.MeshLambertMaterial({ flatShading: true })
+  let landmarks, masonry, detail
   const shape = {
+    frond: frond(),
     box: new T.BoxGeometry(),
     round: new T.DodecahedronGeometry(0.5),
     pole: new T.CylinderGeometry(0.5, 0.5, 1, 10),
@@ -124,7 +126,7 @@ const World = (() => {
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
     scene.background = new T.Color('#91d8ff')
-    scene.fog = new T.Fog('#caeaff', 72, 210)
+    scene.fog = new T.Fog('#e4e9e8', 72, 210)
     sun.castShadow = true
     sun.shadow.mapSize.set(1024, 1024)
     Object.assign(sun.shadow.camera, { left: -27, right: 27, bottom: -27, top: 27, near: 1, far: 175 })
@@ -136,24 +138,31 @@ const World = (() => {
     dynamic = new Batch(true)
     const gradient = canvasTex(2048, 1024, (c) => {
       const g = c.createLinearGradient(0, 0, 0, 1024)
-      g.addColorStop(0, '#178cec')
-      g.addColorStop(0.45, '#61c9ff')
-      g.addColorStop(0.55, '#caeaff')
-      g.addColorStop(1, '#caeaff')
+      g.addColorStop(0, '#2865af')
+      g.addColorStop(0.45, '#8abfe6')
+      g.addColorStop(0.55, '#e4e9e8')
+      g.addColorStop(1, '#e4e9e8')
       c.fillStyle = g
       c.fillRect(0, 0, 2048, 1024)
-      for (let i = 0; i < 41; i++) {
+      for (let i = 0; i < 56; i++) {
         const x = Math.random() * 2048,
-          y = 371 + Math.random() * 108
-        for (let j = -3; j <= 3; j++) {
-          c.fillStyle = '#ffffffbf'
-          c.beginPath()
-          c.ellipse(x + 13 * j, y, 24, 8 + Math.random() * (24 - Math.abs(j) * 7), 0, 0, Math.PI * 2)
-          c.fill()
+          y = 250 + Math.random() * 240
+        for (let j = 0; j < 25; j++) {
+          const u = x + Math.random() * 164,
+            v = y + Math.random() * 32
+          c.save()
+          c.translate(u, v)
+          c.scale(3, 1)
+          const cloud = c.createRadialGradient(0, 0, 0, 0, 0, 4 + Math.random() * 14)
+          cloud.addColorStop(0, '#fffaf141')
+          cloud.addColorStop(1, '#ffffff00')
+          c.fillStyle = cloud
+          c.fillRect(-26, -26, 52, 52)
+          c.restore()
         }
       }
       for (let j = 0; j < 2; j++) {
-        c.fillStyle = j ? '#84b9ad' : '#8abfcd'
+        c.fillStyle = j ? '#92aa9e' : '#9db3c2'
         c.beginPath()
         c.moveTo(0, 575)
         for (let x = 0; x <= 2050; x += 12)
@@ -170,7 +179,9 @@ const World = (() => {
       new T.MeshBasicMaterial({ map: gradient, side: T.DoubleSide, fog: false }),
     )
     scene.add(sky)
-    church()
+    detail = groundDetail()
+    landmarks = createLandmarks({ scene, box, pole, part, beam, canvasTex, plane })
+    masonry = [makeSurface('stone'), makeSurface('tile')]
     resize()
   }
   function resize() {
@@ -179,6 +190,41 @@ const World = (() => {
     renderer.setSize(Math.round(innerWidth * factor), Math.round(innerHeight * factor), false)
     cam.aspect = innerWidth / innerHeight
     cam.updateProjectionMatrix()
+  }
+  function groundDetail() {
+    const tex = canvasTex(512, 512, (c, w, h) => {
+      const pixels = c.createImageData(w, h)
+      for (let j = 0; j < h; j++)
+        for (let i = 0; i < w; i++) {
+          const n = (i + j * w) * 4
+          const shade = (Math.random() + Math.random() - 1) * 65
+          const edge = Math.min(i % 128, j % 128)
+          pixels.data[n] = 128 + shade
+          pixels.data[n + 1] =
+            128 +
+            shade +
+            (edge <= 1 ? -80 : edge === 2 ? 28 : 0) +
+            6 * Math.sin(2 * Math.floor(i / 128) + Math.floor(j / 128))
+          pixels.data[n + 2] = 128 + shade
+          pixels.data[n + 3] = 255
+        }
+      c.putImageData(pixels, 0, 0)
+    })
+    tex.wrapS = tex.wrapT = T.RepeatWrapping
+    return (shader) => {
+      shader.uniforms.detailMap = { value: tex }
+      shader.fragmentShader =
+        'uniform sampler2D detailMap;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+        #include <map_fragment>
+        vec2 detail = texture2D(detailMap, vMapUv * 18.).rg;
+        float paving = smoothstep(0.05,0.2,diffuseColor.r-diffuseColor.b);
+        diffuseColor.rgb *= 0.76 + 1.10 * mix(detail.r,detail.g,paving);
+      `,
+        )
+    }
   }
   function ground(x, z) {
     const size = 144,
@@ -202,6 +248,15 @@ const World = (() => {
           c.scale(w / size, w / size)
           c.translate(-a * size, -b * size)
           Campus.paint(c, X, Z, 72)
+          for (const p of Campus.props) {
+            if (Math.abs(p.x - X) > 80 || Math.abs(p.y - Z) > 80) continue
+            const r = p.type === 'garden' ? 5.2 : p.type === 'oak' ? 4 : 2
+            const shadow = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r)
+            shadow.addColorStop(0, '#291b0c94')
+            shadow.addColorStop(1, '#291b0c00')
+            c.fillStyle = shadow
+            c.fillRect(p.x - r, p.y - r, r * 2, r * 2)
+          }
           for (let k = 0; k < 3800; k++) {
             c.fillStyle = k % 2 ? '#fff7c016' : '#6339270d'
             c.fillRect(
@@ -217,168 +272,121 @@ const World = (() => {
           c.strokeRect(-1520, -1700, 3200, 3040)
         })
         const mesh = plane(tex, size, size, X, 0, Z, -Math.PI / 2)
+        mesh.material.onBeforeCompile = detail
         mesh.i = a
         mesh.j = b
         tiles.set(id, mesh)
       }
   }
-  function church() {
-    // North-facing carved portals, mosaic, rose window and sandstone gable.
-    const mural = canvasTex(1024, 1024, (c) => {
-      function rect(x, y, w, h, col) {
-        c.fillStyle = col
-        c.fillRect(x, y, w, h)
-      }
-      function disc(x, y, r, col) {
-        c.fillStyle = col
-        c.beginPath()
-        c.arc(x, y, r, 0, Math.PI * 2)
-        c.fill()
-      }
-      function arch(x, y, r, h, col) {
-        disc(x, y, r, col)
-        rect(x - r, y, 2 * r, h, col)
-      }
-      c.beginPath()
-      c.moveTo(0, 350)
-      c.lineTo(512, 56)
-      c.lineTo(1024, 350)
-      c.lineTo(1024, 1024)
-      c.lineTo(0, 1024)
-      c.clip()
-      rect(0, 0, 1024, 1024, '#f6cd8a')
-      for (let i = 0; i < 40; i++)
-        for (let j = 0; j < 16; j++) {
-          rect(70 * j - 35 * (i % 2), i * 26, 68, 25, i % 4 ? '#f3c382' : '#efb66f')
+  // Repeating surface detail, independent of the streamed campus tile resolution.
+  function makeSurface(kind) {
+    const map = canvasTex(512, 512, (c, w, h) => {
+      const roof = kind === 'tile'
+      c.fillStyle = roof ? '#a18475' : '#a79681'
+      c.fillRect(0, 0, w, h)
+      const dx = roof ? 16 : 128,
+        dy = roof ? 32 : 64
+      for (let y = 0; y < h; y += dy)
+        for (let x = roof ? 0 : -((y / dy) % 2) * 64; x < w; x += dx) {
+          const v = 228 + Math.random() * 26
+          if (roof) {
+            const g = c.createLinearGradient(x, 0, x + dx, 0)
+            g.addColorStop(0, '#b69489')
+            g.addColorStop(0.5, '#fffafa')
+            g.addColorStop(1, '#ad9892')
+            c.fillStyle = g
+          } else c.fillStyle = 'rgb(' + v + ',' + (v - 2) + ',' + (v - 5) + ')'
+          c.fillRect(x + 1, y + 1, dx - 1, dy - 1)
+          c.fillStyle = '#48392a33'
+          c.fillRect(x, y, dx, 2)
         }
-      for (let x = 0; x < 1024; x++) {
-        const y = 56 + Math.abs(x - 512) * 0.575
-        rect(x, y, 1, 26, '#bb4f31')
-        rect(x, y + 28, 1, 11, '#fff0b7')
-        rect(x, y + 42, 1, 12, '#af6f49')
-        if (x > 112 && x < 912) rect(x, y + 90, 1, 496 - y, '#467ba0')
+      const pixels = c.getImageData(0, 0, w, h)
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const r = (Math.random() + Math.random() - 1) * 39
+        for (let k = 0; k < 3; k++) pixels.data[i + k] += r
       }
-      for (let i = 0; i < 500; i++) {
-        const x = 118 + Math.random() * 786,
-          y = 155 + Math.random() * 420
-        if (y > 160 + Math.abs(x - 512) * 0.575) disc(x, y, 2, '#edc57e')
-      }
-      disc(512, 286, 90, '#eaa646')
-      disc(512, 286, 76, '#ffe790')
-      for (let i = -6; i <= 6; i++) {
-        const x = 512 + i * 60,
-          y = i ? 451 + Math.cos(i) * 25 : 286
-        const s = i ? 1 : 1.8
-        disc(x, y, 26 * s, '#ffc144')
-        disc(x, y + 3, 17 * s, '#743c32')
-        disc(x, y + 6, 12 * s, '#e7aa6a')
-        rect(
-          x - 23 * s,
-          y + 24 * s,
-          46 * s,
-          560 - y,
-          i % 3 === 0 ? '#f6edc9' : i % 3 === 1 ? '#ac4636' : '#22496d',
-        )
-        rect(x - 18 * s, y + 33 * s, 13 * s, 550 - y, '#ffc977')
-      }
-      for (let i of [-1, 1]) {
-        c.beginPath()
-        c.moveTo(512, 365)
-        c.lineTo(512 + i * 106, 324)
-        c.lineWidth = 28
-        c.strokeStyle = '#fff4ce'
-        c.stroke()
-      }
-      rect(0, 594, 1024, 26, '#9d5f43')
-      rect(0, 587, 1024, 16, '#fff5cd')
-      for (let x of [204, 512, 820]) {
-        for (let [r, col] of [
-          [156, '#ab6444'],
-          [149, '#ffdc9d'],
-          [138, '#da945b'],
-          [129, '#ffe8b2'],
-          [120, '#74392e'],
-          [110, '#39263b'],
-        ])
-          arch(x, 826, r, 200, col)
-        for (let j = -1; j <= 1; j++) {
-          arch(x + j * 60, 794, 23, 60, '#477194')
-          rect(x + j * 60 - 17, 864, 36, 160, '#824231')
-        }
-        for (let i = 0; i < 23; i++)
-          disc(
-            x + 143 * Math.cos((i * Math.PI) / 22),
-            826 - 143 * Math.sin((i * Math.PI) / 22),
-            6,
-            '#fef6bc',
-          )
-      }
+      c.putImageData(pixels, 0, 0)
     })
-    plane(mural, 34, 28, 0, 14, 36.96, 0, Math.PI)
-    const arch = canvasTex(256, 384, (c) => {
-      c.fillStyle = '#f7d18e'
-      c.fillRect(0, 0, 256, 384)
-      for (const [r, col] of [
-        [124, '#b87a52'],
-        [120, '#fff2bd'],
-        [109, '#ce8657'],
-        [104, '#543743'],
-        [98, '#392c39'],
-      ]) {
-        c.fillStyle = col
-        c.beginPath()
-        c.arc(128, 187, r, 0, Math.PI * 2)
-        c.fill()
-        c.fillRect(128 - r, 187, 2 * r, 200)
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    return new T.MeshLambertMaterial({ map, side: T.DoubleSide, vertexColors: true })
+  }
+  // Long, arched leaves with individual hanging leaflets on a continuous midrib.
+  function frond() {
+    const geo = new T.BufferGeometry(),
+      vertices = []
+    const y = (t) => 4 * t * (1 - t) - t
+    for (let i = 0; i < 21; i++) {
+      const t = i / 21,
+        n = t + 1 / 21,
+        w = 0.08 + 0.42 * Math.sin(Math.PI * t) ** 0.64
+      for (const s of [-1, 1]) {
+        const a = [0, y(t), t],
+          b = [s * w, y(t) - w * 0.53, t + 0.085],
+          d = [0, y(n), n]
+        vertices.push(...a, ...b, ...d, ...d, ...b, ...a)
+        const e = [s * w * 0.87, y(n) - w * 0.39, n + 0.048]
+        vertices.push(...b, ...e, ...d, ...d, ...e, ...b)
       }
-      c.fillStyle = '#765049'
-      c.fillRect(58, 200, 140, 184)
-      c.fillStyle = '#4b3945'
-      c.fillRect(80, 205, 96, 179)
-      c.fillStyle = '#ffe6aa'
-      c.fillRect(113, 57, 30, 32)
-    })
-    for (const [x, z, w, rot] of [
-      [0, -37.94, 0, 0],
-      [-88.95, 0, 0, Math.PI / 2],
-      [88.95, 0, 0, -Math.PI / 2],
-    ]) {
-      const n = x ? 5 : 12
-      for (const s of [-1, 1])
-        for (let k = 0; k < n; k++) {
-          const d = s * (x ? 5 + (k + 0.5) * 6.2 : 6 + (k + 0.5) * 6.5)
-          if (!x && Math.abs(d) < 17) continue
-          plane(arch, x ? 6.22 : 6.52, 7.6, x ? x : d, 3.8, x ? d : z, 0, rot)
-        }
     }
-    for (let s of [-1, 1])
-      for (let i = 0; i < 10; i++)
-        plane(arch, 6.72, 7.6, s * (17 + (i + 0.5) * 6.7), 3.8, 37.94, 0, Math.PI)
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    geo.computeVertexNormals()
+    return geo
   }
   function buildings(x, z) {
     if (architecture) {
       scene.remove(architecture)
       architecture.geometry.dispose()
-      architecture.material.dispose()
     }
     const positions = [],
-      paints = []
-    function tri(a, b, c, col) {
+      paints = [],
+      uvs = [],
+      roofFaces = []
+    function tri(a, b, c, col, roof = false) {
+      if (roof) {
+        roofFaces.push([a, b, c, col])
+        return
+      }
       positions.push(...a, ...b, ...c)
-      let t = color(col)
-      for (let i = 0; i < 3; i++) paints.push(t.r, t.g, t.b)
+      const t = color(col)
+      const alongX =
+        Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]) || Math.abs(c[0] - a[0]) > Math.abs(c[2] - a[2])
+      for (const [x, y, z] of [a, b, c]) {
+        const f = y < 0.2 ? 0.68 : 1
+        paints.push(t.r * f, t.g * f, t.b * f)
+        if (drawingRoofs) uvs.push(x / 6, z / 6)
+        else uvs.push((alongX ? x : z) / 5.5, y / 4)
+      }
     }
+    let drawingRoofs = false
     function wall(a, b, c, d, col) {
       tri(a, b, c, col)
       tri(a, c, d, col)
     }
-    const sand = ['#eebd82', '#f6dba2', '#f7c885', '#f1ad76', '#f8ddbc']
+    const sand = ['#dfba8c', '#e6d3b1', '#edd0a2', '#dfaf8b', '#fae6ce']
     for (const [name, ht, outline, holes, ext, type] of Campus.buildings) {
       if (!Campus.near(ext, x, z, 230)) continue
       const n = Math.floor(Math.abs(outline[0] * 721))
-      const h = type === 'tower' ? 65 : Math.min(ht || (name ? 9 + (n % 4) * 3 : 6 + (n % 3) * 2), 34)
-      const fill = type === 'stadium' ? '#cc5342' : type ? '#f6c984' : sand[n % 5]
-      const roof = type === 'stadium' ? '#f2e8d2' : ['#cd4b2b', '#c44630', '#d66332'][n % 3]
+      const h =
+        type === 'tower'
+          ? 56
+          : name === 'Bing Wing'
+            ? 22
+            : name === 'Bing Concert Hall'
+              ? 6.5
+              : name === 'Cantor Arts Center'
+                ? 12
+                : Math.min(ht || (name ? 9 + (n % 4) * 3 : 6 + (n % 3) * 2), 34)
+      const fill =
+        type === 'stadium'
+          ? '#cc5342'
+          : type === 'tower'
+            ? '#f4e2c0'
+            : name === 'Bing Concert Hall'
+              ? '#324956'
+              : type
+                ? '#e2bd89'
+                : sand[n % 5]
+      const roof = type === 'stadium' ? '#f2e8d2' : ['#b85e42', '#b25239', '#c86a44'][n % 3]
       const loops = [outline, ...holes],
         points = []
       const vec = (a) => {
@@ -390,7 +398,26 @@ const World = (() => {
         inner = holes.map(vec)
       const triangles = T.ShapeUtils.triangulateShape(outer, inner)
       for (const q of [outer, ...inner]) for (const v of q) points.push([v.x, h, v.y])
-      for (const [a, b, c] of triangles) tri(points[a], points[c], points[b], roof)
+      if (type === 'arcade' || type === 'church') {
+        const [X, Z, U, V] = ext,
+          W = U - X,
+          D = V - Z
+        const church = type === 'church'
+        const lift = church ? 11.2 : Math.min(4.2, Math.min(W, D) * 0.18)
+        const a = [X, h, Z],
+          b = [U, h, Z],
+          c = [U, h, V],
+          d = [X, h, V]
+        const inset = church ? 0 : Math.min(W, D) * 0.5
+        const l = [W > D ? X + inset : X + W / 2, h + lift, W > D ? Z + D / 2 : Z + inset]
+        const r = [W > D ? U - inset : X + W / 2, h + lift, W > D ? Z + D / 2 : V - inset]
+        tri(a, b, W > D ? r : l, church ? fill : roof, !church)
+        tri(b, c, r, roof, true)
+        tri(c, d, W > D ? l : r, church ? fill : roof, !church)
+        tri(d, a, l, roof, true)
+        tri(a, l, r, roof, true)
+        tri(c, l, r, roof, true)
+      } else for (const [a, b, c] of triangles) tri(points[a], points[c], points[b], roof, true)
       for (const loop of loops)
         Campus.ring(loop, (u, v, s, t) => {
           const length = Math.hypot(u - s, v - t)
@@ -400,6 +427,13 @@ const World = (() => {
             mz = (v + t) / 2
           wall([u, 0, v], [s, 0, t], [s, h, t], [u, h, v], fill)
           if (length < 2 || Math.hypot(mx - x, mz - z) > 155) return
+          if (
+            (type === 'church' && v === 37 && t === 37) ||
+            type === 'tower' ||
+            name === 'Bing Concert Hall' ||
+            (name === 'Bing Wing' && mx < 204)
+          )
+            return
           box(roof, mx, h, mz, length + 0.35, 0.54, 0.7, 0, angle)
           box('#ffe8af', mx, h - 0.53, mz, length, 0.3, 0.38, 0, angle)
           if (type === 'arcade' || type === 'church' || type === 'tower' || type === 'stadium') return
@@ -424,16 +458,26 @@ const World = (() => {
               if (y === 2 && length > 12 && Math.abs(frac - 0.5) * length < 2.2) continue
               box('#975e46', px, y, pz, 1.92, 2.55, 0.15, 0, angle)
               box('#3f5b72', px, y + 0.08, pz, 1.55, 2.14, 0.2, 0, angle)
+              if (Math.hypot(px - x, pz - z) < 94) {
+                box('#382f2c', px, y + 0.08, pz, 0.075, 2.11, 0.24, 0, angle)
+                box('#382f2c', px, y + 0.42, pz, 1.55, 0.079, 0.24, 0, angle)
+              }
               box('#fff1c5', px, y - 1.16, pz, 2.15, 0.22, 0.46, 0, angle)
             }
           }
         })
     }
     const geo = new T.BufferGeometry()
+    const wallCount = positions.length / 3
+    drawingRoofs = true
+    for (const [a, b, c, col] of roofFaces) tri(a, b, c, col)
+    geo.addGroup(0, wallCount, 0)
+    geo.addGroup(wallCount, positions.length / 3 - wallCount, 1)
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
     geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(paints, 3))
     geo.computeVertexNormals()
-    architecture = new T.Mesh(geo, new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }))
+    architecture = new T.Mesh(geo, masonry)
     architecture.receiveShadow = architecture.castShadow = true
     scene.add(architecture)
   }
@@ -443,65 +487,8 @@ const World = (() => {
     buildings(x, z)
     const cream = '#ffe7b1',
       wood = '#ac6235',
-      dark = '#42344a',
-      tile = '#d44a2c'
-    if (Math.hypot(x, z) < 245) {
-      for (let i of [-1, 1]) {
-        box(tile, i * 8.45, 22.23, 46, 20, 0.72, 19, 0, 0, -i * 0.515)
-        for (let j = 0; j < 5; j++)
-          box(cream, i * 15.75, 7.6, 36.78 - j * 0.11, 1.4 - j * 0.2, 15.4, 0.36)
-        for (let k = 0; k < 11; k++) {
-          let X = i * (17 + k * 6.7)
-          for (let Z of [37.7, -37.7]) {
-            box('#e6ac69', X, 3.7, Z, 0.9, 7.4, 0.96)
-            box(cream, X, 3.6, Z, 0.58, 7.1, 1.15)
-            for (let y of [0.5, 4.2, 7.4]) box(cream, X, y, Z, 1.24, 0.66, 1.52)
-          }
-        }
-        for (let a of [6, 17, 84]) for (let Z of [38, -38]) pole(cream, i * a, 4, Z, 0.68, 8)
-        for (let k = 0; k < 10; k++) {
-          const X = i * (18 + 6.7 * k)
-          box(tile, X, 8.7, 39, 6.8, 0.42, 6, 0.31)
-          box(tile, X, 8.7, -39, 6.8, 0.42, 6, -0.31)
-        }
-      }
-      box('#ffc238', 0, 27.6, 37.2, 0.5, 4, 0.6)
-      box('#ffc238', 0, 28.4, 37.2, 2.7, 0.48, 0.6)
-      for (let i = 0; i < 5; i++)
-        box(i % 2 ? '#edbf90' : cream, 0, 0.08 * i, 33 + i * 0.78, 32, 0.14, 0.82)
-      for (let s of [-1, 1]) {
-        for (let i = 0; i < 4; i++) {
-          const X = 19 * s
-          box(dark, X, 4, 32 - i * 20, 0.11, 8, 0.11)
-          box('#b81838', X, 6.4, 32 - i * 20, 1.48, 3, 0.09)
-          box('#fff3dc', X, 6.4, 32 - i * 20, 0.31, 1.84, 0.12)
-          box('#fff3dc', X, 6.7, 32 - i * 20, 0.87, 0.26, 0.12)
-        }
-      }
-    }
-    if (Math.hypot(x - 275, z + 89) < 240) {
-      for (let s of [-1, 1]) {
-        for (let y of [1.4, 11.7, 27, 43]) {
-          box(cream, 275, y, -89, 20.8, 0.72, 20.8)
-        }
-        for (let i of [-1, 0, 1])
-          for (let j = 0; j < 8; j++) {
-            let y = 5 + j * 5.9
-            box('#684646', 275 + i * 4.4, y, -89 + s * 10, 1.04, 2.76, 0.34)
-            box('#684646', 275 + s * 10, y, -89 + i * 4.4, 0.34, 2.76, 1.04)
-          }
-      }
-      for (const y of [58, 61, 66]) box(cream, 275, y, -89, 21.2, 1.4, 21.2)
-      for (let s of [-1, 1])
-        for (let i = -2; i <= 2; i++) {
-          box('#583944', 275 + 3 * i, 55, -89 + 10 * s, 1.84, 6, 0.24)
-          box('#583944', 275 + 10 * s, 55, -89 + 3 * i, 0.24, 6, 1.84)
-          pole(cream, 275 + 4 * i, 70, -89 + 8 * s, 0.8, 8)
-          pole(cream, 275 + 8 * s, 70, -89 + 4 * i, 0.8, 8)
-        }
-      part('ball', tile, 275, 74, -89, 21, 16, 21)
-      pole(cream, 275, 82, -89, 0.6, 5)
-    }
+      dark = '#42344a'
+    landmarks(x, z)
     if (Math.hypot(x - 582, z + 965) < 230) {
       for (let j = 0; j < 64; j++) {
         if (j % 16 < 2) continue
@@ -550,31 +537,35 @@ const World = (() => {
         ball('#4a9732', u, 6.1, v, 2.13, 4.92, 2.13)
       } else if (type === 'oak') {
         pole('#835032', u, 2.2, v, 0.32, 4.4)
-        ball('#3d913e', u, 4.9, v, 6, 4.3, 5.6)
-        ball(f > 0 ? '#83ba38' : '#61aa31', u + 0.6, 6.5 + f, v - 0.32, 5.2, 4.5, 5.2)
-        if (d < 85) ball('#8ec633', u - 1.7, 5.6, v + 0.9, 3.2, 3.6, 3.4)
+        ball('#416532', u, 5.1, v, 6, 4.3, 5.6)
+        if (d < 100)
+          for (let j = 0; j < 8; j++) {
+            const a = j * 2.4 + f,
+              dx = Math.sin(a) * 2,
+              dz = Math.cos(a) * 2
+            beam('#735137', u, 2.2, v, u + dx, 5.3 + f, v + dz, 0.23)
+            ball(
+              ['#607b37', '#4e7138', '#778e3d'][j % 3],
+              u + dx,
+              5.8 + Math.sin(3 * a),
+              v + dz,
+              3.6,
+              3.9,
+              3.8,
+            )
+          }
+        ball(f > 0 ? '#739241' : '#628338', u + 0.6, 6.5 + f, v - 0.32, 5.2, 4.5, 5.2)
+        if (d < 85) ball('#8fa449', u - 1.7, 5.6, v + 0.9, 3.2, 3.6, 3.4)
       } else if (type === 'garden' || type === 'palm') {
         const h = type === 'garden' ? 7 + f * 1.45 : 11 + f * 2
-        pole('#995633', u, h / 2, v, 0.32, h)
-        if (d < 92) for (let i = 0.4; i < h - 0.25; i += 0.72) pole('#b87443', u, i, v, 0.35, 0.21)
-        for (let i = 0; i < 10; i++) {
-          const a = i * 2.4 + f,
-            dx = Math.cos(a),
-            dy = Math.sin(a),
-            s = i % 2 ? 1.4 : 0.35
-          const c = ['#49952b', '#97c52c', '#5bab2a', '#489633'][i % 4]
-          beam(c, u, h, v, u + dx * 2, h + s, v + dy * 2, 0.83, 'cone')
-          beam(
-            c,
-            u + dx * 1.55,
-            h + s,
-            v + dy * 1.55,
-            u + dx * 3.28,
-            h + s - 1.75,
-            v + dy * 3.28,
-            0.98,
-            'cone',
-          )
+        pole('#79513a', u, h / 2, v, 0.31, h)
+        if (d < 85) for (let j = 0.28; j < h; j += 0.43) pole('#92735a', u, j, v, 0.325, 0.24)
+        ball('#61442d', u, h - 0.18, v, 1.42, 2.05, 1.34)
+        for (let i = 0; i < (d < 90 ? 23 : 12); i++) {
+          const a = i * 2.4 + f
+          const col = ['#47632a', '#638436', '#82983e', '#587835', '#426232'][i % 5]
+          part('frond', col, u, h, v, 1.24, 1.91, 3.72, (i % 6) * 0.265 - 0.96, a)
+          if (i < 8 && d < 90) part('frond', '#796035', u, h - 0.14, v, 0.82, 0.98, 2.46, 0.78, a)
         }
         if (type === 'garden') {
           pole('#d58959', u, 0.24, v, 3.2, 0.48)
@@ -787,9 +778,16 @@ const World = (() => {
     )
     cam.fov = (cam.aspect < 0.95 ? 72 : 64) + Math.max(0, p.speed - 17) * 0.48
     cam.updateProjectionMatrix()
+    // Raise the sightline for distant landmarks without hiding the road at speed.
+    const distance = Math.hypot(275 - x, -89 - z)
+    const facing = ((275 - x) * cos + (-89 - z) * sin) / Math.max(1, distance)
+    const lift =
+      Math.max(0, (facing - 0.85) / 0.15) *
+      clamp((155 - distance) / 30, 0, 1) *
+      clamp((distance - 54) / 35, 0, 1)
     cam.lookAt(
       x + cos * (g.camDist * 0.62),
-      Math.min(1.78, g.camDist * 0.36),
+      Math.min(3.22 + lift * 3.1, g.camDist * 0.64),
       z + sin * (g.camDist * 0.62),
     )
     if (g.high) {
@@ -799,9 +797,55 @@ const World = (() => {
     cam.rotateZ((p.lean || 0) * 0.055)
     sky.position.copy(cam.position)
     sun.target.position.set(x + cos * 10, 0, z + sin * 10)
-    sun.position.copy(sun.target.position).add(V.set(-34, 77, -43))
+    sun.position.copy(sun.target.position).add(V.set(-49, 62, -36))
     batch = dynamic
     batch.begin()
+    if (g.mode === 'rush') {
+      for (let i = g.gate; i < Math.min(g.gate + 2, course.length); i++) {
+        const { x, y, angle, radius } = course[i],
+          c = Math.sin(angle),
+          s = -Math.cos(angle)
+        const col = i === g.gate ? '#ffdd12' : '#f8f4da'
+        for (const sign of [-1, 1]) {
+          const X = x + radius * c * sign,
+            Z = y + radius * s * sign
+          pole(col, X, 3, Z, 0.235, 6)
+          for (let j = 0; j < 4; j++) pole('#382839', X, 0.75 + j * 1.26, Z, 0.245, 0.48)
+          for (const a of [-1, 1])
+            beam(col, X, 3, Z, X + sign * c * 1.3, 3 + a * 1.5, Z + sign * s * 1.3, 0.45, 'box')
+        }
+        beam(
+          col,
+          x - radius * c,
+          0.06,
+          y - radius * s,
+          x + radius * c,
+          0.06,
+          y + radius * s,
+          0.21,
+          'box',
+        )
+        for (let j = -8; j < 8; j++) {
+          const r = (radius * (j + 0.5)) / 8
+          box(
+            j % 2 ? '#211a35' : col,
+            x + r * c,
+            6,
+            y + r * s,
+            radius / 8,
+            0.82,
+            0.31,
+            0,
+            Math.PI / 2 - angle,
+          )
+        }
+        if (i === g.gate)
+          for (const sign of [-1, 1]) {
+            const h = 7.1 + Math.sin(g.elapsed * 5) * 0.31
+            beam(col, x, h, y, x + c * sign * 1.65, h + 1.42, y + s * sign * 1.65, 0.65, 'box')
+          }
+      }
+    }
     actor(p, true)
     for (const b of g.people) {
       const dx = b.x - x,

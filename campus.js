@@ -191,9 +191,18 @@ const Campus = (() => {
     }
   }
   function prop(type, x, y, r) {
+    // Keep the approaches to the three entrance plazas clear.
+    if (
+      (type === 'oak' || type === 'rack' || type === 'bench') &&
+      ((x > 152 && x < 204 && Math.abs(y) < 8.5) ||
+        (x > -179 && x < -134 && Math.abs(y + 582) < 7) ||
+        (y < -501 && y > -547 && Math.abs(x - 198) < 11))
+    )
+      return
     props.push({ x, y, type })
     if (r) edge(x, y, x, y, r)
   }
+  prop('fountain', 184, 0, 2.2)
   for (const [x, y] of fountains) prop('fountain', x, y, 2.2)
   for (const [x, y] of trees) {
     if ((Math.abs(x) < 97 && Math.abs(y) < 52) || (Math.abs(x) < 19 && y < -145)) continue
@@ -255,11 +264,11 @@ const Campus = (() => {
   }
   const landmarks = [
     ['Main Quad', 0, -21, 90],
-    ['Memorial Church', -29, 25, 18],
+    ['Memorial Church', -8, -9, 80],
     ['The Oval', 0, -267, -90],
     ['Palm Drive', 0, -855, 90],
-    ['Hoover Tower', 244, -143, 49],
-    ['Green Library', 271, 57, 0],
+    ['Hoover Tower', 217, -189, 49],
+    ['Green Library', 163, -4, 6],
     ['White Plaza', 122, 256, 0],
     ['Tresidder Union', 88, 342, -90],
     ['Meyer Green', 296, 131, 180],
@@ -267,8 +276,8 @@ const Campus = (() => {
     ['West Campus', -548, 312, -90],
     ['Lake Lagunita', -334, 501, 90],
     ['Red Barn', -1091, 630, 90],
-    ['Cantor Arts Center', -166, -575, 90],
-    ['Bing Concert Hall', 190, -526, 90],
+    ['Cantor Arts Center', -146, -582, 180],
+    ['Bing Concert Hall', 197, -511, -90],
     ['Medical Center', -704, -543, -90],
     ['Stanford Stadium', 582, -965, -90],
     ['Maples Pavilion', 769, -388, -90],
@@ -284,6 +293,7 @@ const Campus = (() => {
     return { name, x: u, y: v, angle: (angle * Math.PI) / 180 }
   })
   function nearest(x, y) {
+    if (Math.abs(x) < 20 && y < -420) return landmarks[3]
     let result = null,
       d = Infinity
     for (let l of landmarks) {
@@ -296,8 +306,8 @@ const Campus = (() => {
     return result
   }
   const colors = {
-    park: '#9dcc58',
-    grass: '#a8d65a',
+    park: '#93b354',
+    grass: '#91b157',
     pitch: '#6ebb68',
     water: '#60cce0',
     swimming_pool: '#57cbe5',
@@ -315,7 +325,7 @@ const Campus = (() => {
     for (let i = 2; i < a.length; i += 2) c.lineTo(a[i], a[i + 1])
   }
   function paint(c, x, y, r, atlas = false) {
-    c.fillStyle = '#a8d667'
+    c.fillStyle = '#9cb65e'
     c.fillRect(x - r, y - r, 2 * r, 2 * r)
     for (const [kind, a, box] of fields) {
       if (!near(box, x, y, r + 2)) continue
@@ -345,32 +355,18 @@ const Campus = (() => {
                 ? '#888995'
                 : w === 6
                   ? '#ccb8a3'
-                  : '#f6dbb2'
+                  : '#e0caae'
         if (pass === 2) c.setLineDash([3, 3])
         c.stroke()
       }
     }
     c.setLineDash([])
-    c.fillStyle = '#f2cf9e'
+    c.fillStyle = '#d5b899'
     c.fillRect(-98, -40, 196, 80)
-    c.fillStyle = '#fce0b5'
+    c.fillStyle = '#e3c9a8'
     c.fillRect(-6, -41, 12, 80)
     c.fillRect(-96, -4, 192, 8)
-    if (!atlas) {
-      c.strokeStyle = '#dfb98a'
-      c.lineWidth = 0.055
-      c.beginPath()
-      for (let i = -98; i <= 98; i += 2) {
-        c.moveTo(i, -40)
-        c.lineTo(i, 40)
-      }
-      for (let i = -40; i <= 40; i += 2) {
-        c.moveTo(-98, i)
-        c.lineTo(98, i)
-      }
-      c.stroke()
-    }
-    c.fillStyle = '#9ccc50'
+    c.fillStyle = '#739743'
     c.beginPath()
     c.ellipse(-3, -294, 42, 87, 0, 0, Math.PI * 2)
     c.fill()
