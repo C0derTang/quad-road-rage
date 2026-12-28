@@ -16,7 +16,6 @@ Press **C** for a flyover. Drag across the scene to orbit the bike and scroll to
 
 - **Free Ride** starts in Main Quad with unlimited time. Score hits, chain combos and explore all four areas.
 - **Campus Map** lets you start Free Ride at a landmark or a custom pin.
-- **75s Round** gives you 75 seconds to set a high score. Pedal through the first line of riders, then turn before you reach the church.
 - **Late to Class** starts near Hoover Tower. Swing into Main Quad, ride through both archways, then sprint west to Engineering Quad. Clear 13 gates in 33 seconds for gold or 42 for silver. The clock starts when you move. Your fastest finish is saved locally. Fast travel is disabled during the race.
 - **Tutorial** starts you facing across Main Quad with room to practice pedaling, steering, boosting, drifting and landing a combo. The prompts disappear when you finish and the ride continues.
 
@@ -69,13 +68,13 @@ The survey dates to April 2020 and the aerial image to 2022. Newer buildings and
 - Hold the handbrake and steer through a hit above 21.6 km/h for a 50% drift bonus. The speedometer turns cyan while you boost.
 - A fast near miss earns 25 points and adds half a second to an active combo, up to the three-second limit.
 - Chaos stars attract angry riders wearing red helmets and dark purple shirts. Ride into them at speed for points. If they catch you from behind, they knock you sideways and break your chain.
-- When time runs out, check your hit count, best combo and near misses. Only completed timed rounds count toward your local best.
+- Free Ride saves your highest score on this browser as you play. Late to Class tracks your fastest time separately and shows your hits, best combo and near misses at the finish.
 
 ## Development
 
 The game uses a local [Three.js](https://threejs.org/) bundle for WebGL rendering, Canvas for map and HUD graphics, and Web Audio for synthesized effects. The [Three.js MIT license](vendor/three-LICENSE.txt) and [map data credits and conversion instructions](data/README.md) are included.
 
-The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It checks automatic first-ride tips, continuous play, saved progress, skipping, replay, scoring and round transitions, and verifies sustained boost, immediate boost after drifting, the church texture, the Late to Class record, the Free Ride default, survey coverage, terrain elevation, orbit controls, map travel and the playable boundary. It also steers through all 13 gates, checks bike lean and curb hops, and verifies left and right audio cues and mute behavior.
+The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It checks automatic first-ride tips, continuous play, saved progress, skipping, replay, scoring and race results, and verifies sustained boost, immediate boost after drifting, the church texture, the Late to Class record, the Free Ride default, survey coverage, terrain elevation, orbit controls, map travel and the playable boundary. It also steers through all 13 gates, checks bike lean and curb hops, and verifies left and right audio cues and mute behavior.
 
 ## Campus photo references
 

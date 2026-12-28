@@ -592,6 +592,7 @@ nav {
   margin-top: 2.5vh;
 }
 nav button.panel {
+  justify-content: center;
   height: 2.35em;
   white-space: nowrap;
   font-size: min(2.05vh, 1.6vw);
@@ -1077,8 +1078,9 @@ body:not([data-state='play']) #osm {
   }
 }
 
-#round,
 #late {
+  grid-column: 1 / -1;
+  width: auto;
   color: var(--yellow);
 }
 #travel:disabled {

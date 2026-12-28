@@ -4,7 +4,6 @@ const canvas = $('game'),
   ctx = canvas.getContext('2d', { alpha: true })
 const keys = new Set()
 const TAU = Math.PI * 2,
-  ROUND = 75,
   CHAIN = 3
 const clamp = (n, l, h) => Math.max(l, Math.min(h, n))
 const rand = (a, b) => a + Math.random() * (b - a)
@@ -26,7 +25,7 @@ let W,
   stickX = 0,
   stickY = 0
 try {
-  best = Number(localStorage.getItem('quad.best')) || 0
+  best = Number(localStorage.getItem('quad.free.best')) || 0
   muted = localStorage.getItem('quad.muted') === 'true'
 } catch {}
 $('record').textContent = digits(best)
@@ -218,7 +217,6 @@ function start(mode = 'free', place = Campus.landmarks[0], replayLessons = false
     chain: 0,
     heat: 0,
     level: 0,
-    time: ROUND,
     elapsed: 0,
     shake: 0,
     freeze: 0,
@@ -478,33 +476,20 @@ function resume() {
   unlock()
   changeState('play')
 }
-function finish() {
+function finishRace() {
   const g = game,
-    race = g.track,
-    record = !race && g.score > best
-  if (record) {
-    best = g.score
+    race = g.track
+  const pb = !race.best || g.race < race.best
+  if (pb) {
+    race.best = g.race
     try {
-      localStorage.setItem('quad.best', best)
+      localStorage.setItem(race.key, race.best)
     } catch {}
   }
-  $('record').textContent = digits(best)
-  $('heading').textContent = "Time's up!"
-  $('verdict').textContent = record ? 'New best!' : 'Score'
-  $('total').textContent = digits(g.score)
-  if (race) {
-    const pb = !race.best || g.race < race.best
-    if (pb) {
-      race.best = g.race
-      try {
-        localStorage.setItem(race.key, race.best)
-      } catch {}
-    }
-    $('heading').textContent =
-      g.race <= race.gold ? 'Gold!' : g.race <= race.silver ? 'Silver!' : 'Bronze!'
-    $('verdict').textContent = pb ? 'New best!' : 'Best  ' + raceTime(race.best)
-    $('total').textContent = raceTime(g.race)
-  }
+  $('heading').textContent =
+    g.race <= race.gold ? 'Gold!' : g.race <= race.silver ? 'Silver!' : 'Bronze!'
+  $('verdict').textContent = pb ? 'New best!' : 'Best  ' + raceTime(race.best)
+  $('total').textContent = raceTime(g.race)
   $('endHits').textContent = g.hits
   $('endCombo').textContent = g.maxCombo + '×'
   $('endNear').textContent = g.near
@@ -913,21 +898,23 @@ function update(dt) {
 }
 
 function hud() {
-  const g = game,
-    t = Math.ceil(Math.max(0, g.time))
+  const g = game
+  // Free Ride has no finish screen. Save each new personal best as it happens.
+  if (g.mode === 'free' && g.score > best) {
+    best = g.score
+    $('record').textContent = digits(best)
+    try {
+      localStorage.setItem('quad.free.best', best)
+    } catch {}
+  }
   for (const [id, value] of Object.entries({
     score: digits(g.score),
     hits: String(g.hits),
     combo: Math.max(1, g.combo) + '×',
-    timer: g.track
-      ? raceTime(g.race)
-      : g.mode === 'free'
-        ? Campus.district(g.player.x, g.player.y)
-        : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'),
+    timer: g.track ? raceTime(g.race) : Campus.district(g.player.x, g.player.y),
   })) {
     if ($(id).textContent !== value) $(id).textContent = value
   }
-  $('timer').style.color = t <= 10 ? '#ff6c50' : 'white'
   $('chain').style.width = (g.chain / CHAIN) * 100 + '%'
   const speed = Math.round(g.player.speed * 3.6)
   $('speed').textContent = speed + ' km/h'
@@ -1012,7 +999,6 @@ function frame(now) {
   last = now
   if (state === 'play') {
     const wallSeconds = Math.max(0, (now - previous) * 0.001)
-    if (game.mode === 'round') game.time -= wallSeconds
     if (game.track && game.started) game.race += wallSeconds
     let remaining = dt
     if (game.freeze > 0) {
@@ -1028,7 +1014,7 @@ function frame(now) {
     }
     hud()
     render()
-    if (game.time <= 0 || (game.track && game.gate === game.track.gates.length)) finish()
+    if (game.track && game.gate === game.track.gates.length) finishRace()
   }
   requestAnimationFrame(frame)
 }
@@ -1041,7 +1027,6 @@ if (!document.fullscreenEnabled) $('full').style.display = 'none'
 $('full').onclick = fullscreen
 $('start').onclick = () => start()
 $('late').onclick = () => start('late')
-$('round').onclick = () => start('round')
 $('learn').onclick = () => start('free', Campus.landmarks[0], true)
 $('skip').onclick = closeLessons
 $('explore').onclick = Guide.open

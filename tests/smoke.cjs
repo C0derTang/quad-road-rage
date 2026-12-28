@@ -21,13 +21,8 @@ async function check() {
     const checkFreeRide = async () => {
       await page.waitForFunction(() => state === 'play' && game.elapsed > 0.1)
       assert.deepEqual(
-        await page.evaluate(() => [
-          game.mode,
-          game.track,
-          game.time,
-          document.getElementById('timer').textContent,
-        ]),
-        ['free', null, 75, 'Main Quad'],
+        await page.evaluate(() => [game.mode, game.track, document.getElementById('timer').textContent]),
+        ['free', null, 'Main Quad'],
       )
     }
     const home = async () => {
@@ -35,7 +30,11 @@ async function check() {
       await page.click('#home')
     }
     assert.equal(await page.textContent('#startLabel'), 'Free Ride')
-    assert.equal(await page.locator('#rush').count(), 0)
+    assert.deepEqual(await page.locator('nav button').allTextContents(), [
+      'Late to Class',
+      'Tutorial',
+      'Campus Map',
+    ])
     const tip = (id) =>
       page.waitForFunction((id) => document.body.dataset.tip === id, id, { timeout: 6000 })
     const sameRide = () =>
@@ -128,9 +127,7 @@ async function check() {
     await page.click('#start')
     await checkFreeRide()
     assert.ok(await page.isHidden('#lesson'))
-    await home()
-    await page.click('#round')
-    assert.equal(await page.evaluate(() => game.mode), 'round')
+    const previousBest = Number(await page.textContent('#record'))
     // Exercise the real update and drawing paths with controlled lane traffic.
     await page.evaluate(() => {
       const cyclist = game.people.find((b) => b.bike)
@@ -144,7 +141,7 @@ async function check() {
     await page.waitForFunction(() => game.hits === 2, null, { timeout: 4000 })
     await page.keyboard.up('w')
     await page.keyboard.press('p')
-    const stats = () => page.evaluate(() => [state, game.score, game.combo, game.time])
+    const stats = () => page.evaluate(() => [state, game.score, game.combo, game.elapsed])
     const snapshot = await stats()
     assert.deepEqual(snapshot.slice(0, 3), ['paused', 400, 2])
     await page.waitForTimeout(180)
@@ -157,15 +154,16 @@ async function check() {
     await page.waitForFunction(() => game.marks.length > 0)
     await page.keyboard.up('Space')
     await page.evaluate(() => {
-      game.time = 0.05
+      game.elapsed = 90
     })
-    await page.waitForSelector('#results', { state: 'visible' })
-    assert.equal(await page.textContent('#endHits'), '2')
-    assert.equal(await page.textContent('#endCombo'), '2×')
-    await page.click('#again')
+    await page.waitForFunction(() => game.elapsed > 90)
+    assert.equal(await page.evaluate(() => state), 'play')
+    const rideBest = await page.textContent('#record')
+    assert.ok(Number(rideBest) >= Math.max(previousBest, 400))
+    await page.keyboard.press('r')
     assert.deepEqual((await stats()).slice(0, 3), ['play', 0, 0])
     await page.reload()
-    assert.equal(await page.textContent('#record'), '000400')
+    assert.equal(await page.textContent('#record'), rideBest)
     await page.click('#explore')
     assert.deepEqual(await page.locator('#places button').allTextContents(), [
       'Main Quad',
@@ -206,7 +204,7 @@ async function check() {
       await page.getByRole('button', { name, exact: true }).click()
       await page.click('#travel')
       assert.equal(await page.evaluate(() => Campus.district(game.player.x, game.player.y)), name)
-      assert.equal(await page.evaluate(() => game.time), 75)
+      assert.equal(await page.evaluate(() => game.mode), 'free')
       assert.ok(await page.evaluate(() => game.people.every((b) => Campus.playable(b.x, b.y))))
       await page.click('#radar')
     }
@@ -247,6 +245,7 @@ async function check() {
     await page.click('#home')
     assert.equal(await page.evaluate(() => state), 'title')
     assert.equal(await page.evaluate(() => chapelImage.naturalWidth > 1000), true)
+    const bestBeforeRace = await page.textContent('#record')
     await page.click('#late')
     await page.keyboard.press('Tab')
     assert.equal(await page.isDisabled('#travel'), true)
@@ -284,7 +283,8 @@ async function check() {
     assert.equal(await page.evaluate(() => game.mode), 'late')
     assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.huang.v1')) > 25))
     assert.equal(await page.textContent('#heading'), 'Gold!')
-    assert.equal(await page.textContent('#record'), '000400')
+    assert.equal(await page.textContent('#record'), bestBeforeRace)
+    assert.equal(await page.textContent('#endHits'), '0')
     await page.click('#again')
     assert.deepEqual(await page.evaluate(() => [game.mode, game.gate, game.race]), ['late', 0, 0])
     const cues = await page.evaluate(() => {
