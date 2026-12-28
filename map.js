@@ -3,6 +3,8 @@ const Guide = (() => {
   const atlas = get('atlas'),
     mini = get('mini'),
     [west, north, east, south] = Campus.bounds
+  const width = east - west,
+    height = south - north
   let base,
     selected,
     zoom = 1,
@@ -11,23 +13,30 @@ const Guide = (() => {
     lastState,
     drag,
     labels = []
-  const places = [...Campus.landmarks]
-  const names = new Set(places.map((l) => l.name))
-  for (const [name, , coords] of [...MapData.buildings, ...MapData.roads]) {
-    if (!name || names.has(name)) continue
-    const [x, y] = coords
-    if (x < west || x > east || y < north || y > south) continue
-    names.add(name)
-    places.push({ x, y, name, angle: -Math.PI / 2 })
-  }
+  const places = Campus.landmarks
   function init() {
     if (base) return
     base = document.createElement('canvas')
-    base.width = east - west
-    base.height = south - north
+    base.width = width * 3
+    base.height = height * 3
     const c = base.getContext('2d')
+    c.scale(3, 3)
     c.translate(-west, -north)
-    Campus.paint(c, 0, 0, 1900, true)
+    c.beginPath()
+    const b = Campus.boundary
+    c.moveTo(b[0], b[1])
+    for (let i = 2; i < b.length; i += 2) c.lineTo(b[i], b[i + 1])
+    c.closePath()
+    c.clip()
+    Campus.paint(c, 0, 0, width, true)
+    c.beginPath()
+    Campus.ring(b, (x, y, u, v) => {
+      c.moveTo(x, y)
+      c.lineTo(u, v)
+    })
+    c.strokeStyle = '#ffe6aa'
+    c.lineWidth = 4
+    c.stroke()
   }
   function rider(c, x, y, angle) {
     c.save()
@@ -80,7 +89,7 @@ const Guide = (() => {
     c.translate(140, 158)
     c.rotate(-g.view - Math.PI / 2)
     c.scale(1.45, 1.45)
-    c.drawImage(base, west - p.x, north - p.y)
+    c.drawImage(base, west - p.x, north - p.y, width, height)
     route(
       c,
       g,
@@ -108,15 +117,15 @@ const Guide = (() => {
     atlas.height = h * dpr
     const c = atlas.getContext('2d')
     c.scale(dpr, dpr)
-    scale = Math.min(w / base.width, h / base.height) * zoom
+    scale = 0.9 * Math.min(w / width, h / height) * zoom
     const X = (x) => w / 2 + (x - center.x) * scale,
       Y = (y) => h / 2 + (y - center.y) * scale
-    c.drawImage(base, X(west), Y(north), base.width * scale, base.height * scale)
+    c.drawImage(base, X(west), Y(north), width * scale, height * scale)
     if (lastState !== 'title') route(c, game, X, Y)
     c.font = 'bold 13px system-ui'
     c.textAlign = 'center'
     labels = []
-    for (const l of [selected, ...(zoom > 3.2 ? places : Campus.landmarks)]) {
+    for (const l of [selected, ...places]) {
       let x = X(l.x),
         y = Y(l.y)
       if (x < 0 || x > w || y < 0 || y > h || (l !== selected && l.name === selected.name)) continue
@@ -146,26 +155,26 @@ const Guide = (() => {
     }
   }
   function list() {
-    const q = get('search').value.trim().toLowerCase()
-    const results = q
-      ? places.filter((l) => l.name.toLowerCase().includes(q)).slice(0, 60)
-      : Campus.landmarks
     get('places').replaceChildren(
-      ...results.map((l) => {
+      ...places.map((l, i) => {
         const btn = document.createElement('button')
         btn.textContent = l.name
+        btn.setAttribute('aria-pressed', selected.name === l.name)
+        const photo = document.createElement('img')
+        photo.alt = ''
+        photo.src = 'art/' + ['quad-view', 'oval', 'hoover', 'engineering'][i] + '.jpg'
+        btn.prepend(photo)
         btn.classList.toggle('selected', selected.name === l.name)
         btn.onclick = () => choose(l, true)
         return btn
       }),
     )
-    if (!results.length) get('places').textContent = 'No matches'
   }
   function choose(l, focus) {
     selected = l
     if (focus) {
       center = { x: l.x, y: l.y }
-      zoom = Math.max(zoom, 3)
+      zoom = Math.max(zoom, 2)
     }
     get('destination').textContent = l.name
     list()
@@ -180,7 +189,6 @@ const Guide = (() => {
     lastState = state
     init()
     changeState('map')
-    get('search').value = ''
     zoom = 1
     center = { x: (west + east) / 2, y: (north + south) / 2 }
     choose(lastState === 'title' ? places[0] : { ...game.player, name: 'Your location' })
@@ -216,7 +224,6 @@ const Guide = (() => {
   get('locate').onclick = () =>
     choose(lastState === 'title' ? places[0] : { ...game.player, name: 'Your location' }, true)
   get('closeMap').onclick = close
-  get('search').oninput = list
   get('radar').onclick = get('pauseMap').onclick = open
   atlas.onwheel = (e) => {
     e.preventDefault()
@@ -246,7 +253,7 @@ const Guide = (() => {
     }
     const x = center.x + (e.clientX - box.left - box.width / 2) / scale,
       y = center.y + (e.clientY - box.top - box.height / 2) / scale
-    if (x < west || x > east || y < north || y > south) return
+    if (!Campus.playable(x, y)) return
     const l = Campus.nearest(x, y)
     choose(
       Math.hypot(x - l.x, y - l.y) * scale < 13 ? l : { x, y, name: 'Custom pin', angle: -Math.PI / 2 },

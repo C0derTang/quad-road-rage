@@ -4,7 +4,7 @@
 
 Ride through Stanford’s Main Quad, drift past Memorial Church and chase a high score on a bike. The 3D game works offline in a browser with WebGL 2. Download the repo, extract it and open `index.html`. No server or build step is required.
 
-![Orbiting Memorial Church, Hoover Tower and White Plaza in the game](art/ride.gif)
+![Flying over Main Quad, the Oval, Hoover Tower and Engineering Quad](art/ride.gif)
 
 For a flyover, pick **Free ride**, choose a landmark, then press **C**. Drag across the scene to orbit the bike and scroll to zoom. Press **C** again to return to the road.
 
@@ -12,9 +12,11 @@ For a flyover, pick **Free ride**, choose a landmark, then press **C**. Drag acr
 
 - **Start ride** gives you 75 seconds. Pedal through the first line of riders, then turn before you reach the church.
 - **Tutorial** lets you practice pedaling, steering, boosting, drifting and landing a combo. Each of the five lessons advances when you perform the move. You can skip straight to a round.
-- **Campus Rush** is a nine-gate time trial from Palm Drive around the Oval and into the Quad. The clock starts when you move. Ride between the gold posts and use the line on your minimap to plan the turn. Gold takes 26 seconds or less, silver takes 34 or less, and every other finish earns bronze. The game saves your fastest run locally. Fast travel is disabled during races.
-- **Late to Class** takes you past the club tables in White Plaza, up Lasuen Mall and through the narrow southeast entrance to the Quad. Clear 13 gates in 22 seconds for gold or 30 for silver. Your best time is saved separately from Campus Rush.
-- **Free ride** opens the full campus map. Pick one of 25 landmarks, search for a building or road, or drop your own pin. Ride as long as you like.
+- **Campus Rush** follows the east side of the Oval and finishes inside Main Quad. Ride through nine gates in 19 seconds for gold or 26 for silver.
+- **Late to Class** starts near Hoover Tower. Swing into Main Quad, ride through both archways, then sprint west to Engineering Quad. Clear 13 gates in 33 seconds for gold or 42 for silver.
+- **Free ride** opens the map. Pick one of the four destinations or place your own pin inside the outline. Ride as long as you like.
+
+Both race clocks start when you move. Every finish earns at least bronze. The game saves a local best for each course. Times from older routes stay separate. Fast travel is disabled during races.
 
 ## Controls
 
@@ -39,21 +41,21 @@ On a touchscreen, push the left stick up to pedal, angle it to steer and use **D
 
 ## Read the road
 
-- Gold posts mark the next gate. Look for the white posts beyond it and check the distance at the top of the screen. In Late to Class, start your left turn as you pass the fifth gate, then tap the handbrake to swing right toward the Quad.
+- Gold posts mark the next gate. Look for the white posts beyond it and check the distance at the top of the screen. In Late to Class, tap the handbrake and turn right at the fifth gate to line up with the Quad’s east entrance.
 - A short cyan line shows where a nearby walker or cyclist is headed. Orange warns of an upcoming dodge. Headphones help you hear which side the bike bell or squeaking shoes are coming from. The lines also work on mute.
 - The camera widens as you accelerate. The bike leans into a turn and lifts its front wheel automatically over low curbs. Skim the edge of a planter to keep your speed. Trees, fountains and walls are solid.
 
 ## Explore Stanford
 
-The playable area spans 3.2 × 3.04 km. Ride from the Quad to the Oval and Palm Drive, explore the medical and engineering districts, or head east to Stanford Stadium and Escondido Village. The minimap rotates with the bike. The full map keeps Palm Drive pointing up. In Free ride the top label shows your current area. Look for the red dome of Hoover Tower above the roofs, use the arcades around Memorial Church to find the Quad, or find the Claw in front of the Bookstore at White Plaza.
+The Oval, Hoover Tower, Main Quad and Engineering Quad form one continuous ride. Follow the central path south from the Oval through the arch into Main Quad. Head west through the colonnade to find the glass entrance of Huang Engineering Center, or turn east and then north toward Hoover Tower. Low cardinal-red rails mark the playable boundary. Buildings beyond the rails provide skyline scenery.
 
-![White Plaza with the Claw fountain, student tables and Stanford Bookstore](art/white-plaza.jpg)
+![Campus map showing the four connected areas and their starting views](art/map.png)
 
 Drag the map to pan, zoom with the wheel or + and −, then pick a label or tap a location. **Ride here** moves you to nearby open ground and resets your current combo. Opening the map pauses the clock.
 
 ![Aerial view of the Quad and Memorial Church showing the reconstructed rooftops](art/campus.jpg)
 
-The ground, 4,304 roof meshes and tree canopy locations come from the [USGS 3DEP Santa Clara County lidar survey](https://portal.opentopography.org/usgsDataset?dsid=CA_SantaClaraCounty_2020). The game combines them with roads and building outlines from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [USDA NAIP aerial photography provided by California Fish and Wildlife](https://publish.data.ca.gov/dataset/naip-2022-60cm-california). The bike pitches and coasts with the grade. The terrain, buildings and imagery are bundled for offline play.
+The ground, 253 roof meshes and tree canopy locations come from the [USGS 3DEP Santa Clara County lidar survey](https://portal.opentopography.org/usgsDataset?dsid=CA_SantaClaraCounty_2020). The game combines them with roads and building outlines from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [USDA NAIP aerial photography provided by California Fish and Wildlife](https://publish.data.ca.gov/dataset/naip-2022-60cm-california). The bike pitches and coasts with the grade. The terrain, buildings and imagery are bundled for offline play.
 
 The survey dates to April 2020 and the aerial image to 2022. Newer buildings and trees can differ. Roofs are simplified, windows and most façades are drawn procedurally, and landmarks have custom details. The game leaves out interiors and adjusts some paths and passages for riding. Use [Stanford’s campus map](https://campus-map.stanford.edu/) for real directions.
 
@@ -70,11 +72,9 @@ The survey dates to April 2020 and the aerial image to 2022. Newer buildings and
 
 The game uses a local [Three.js](https://threejs.org/) bundle for WebGL rendering, Canvas for map and HUD graphics, and Web Audio for synthesized effects. The [Three.js MIT license](vendor/three-LICENSE.txt) and [map data credits and conversion instructions](data/README.md) are included.
 
-The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It plays the tutorial, tests scoring and round transitions, and verifies sustained boost, immediate boost after drifting, the church texture, both race records, free ride, survey coverage, terrain elevation, orbit controls, map search and travel. It also steers the Late to Class route, checks bike lean and curb hops, and verifies left and right audio cues and silent warnings.
+The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It plays the tutorial, tests scoring and round transitions, and verifies sustained boost, immediate boost after drifting, the church texture, both race records, free ride, survey coverage, terrain elevation, orbit controls, map travel and the playable boundary. It also steers both race routes, checks bike lean and curb hops, and verifies left and right audio cues and silent warnings.
 
 ## Campus photo references
-
-The White Plaza scene draws on [Robert Siegel’s Stanford fountain photographs](https://web.stanford.edu/~siegelr/stanford/stanfordfountains.html#claw), the [Bookstore’s location across from Old Union](https://maps.stanford.edu/ada/building-ada.cfm?FACIL_ID=02-010) and [student events in White Plaza](https://tresidder.stanford.edu/white-plaza). The club tables and signs are fictional.
 
 Memorial Church’s mosaic, windows and portals use [Carol M. Highsmith’s 2013 photograph of the north façade](https://www.loc.gov/item/2013634782/), from the Library of Congress, Prints and Photographs Division, Carol M. Highsmith Archive. The Library lists no known restrictions on publication. `art/memorial.js` contains the JPEG as a data URL for offline WebGL use. `landmarks.js` maps the facade onto the church model and adds the projecting stonework, steps and cross.
 
@@ -83,5 +83,3 @@ The other landmark models use these photographs as visual references. The game d
 - [Main Quad arcades](https://commons.wikimedia.org/wiki/File:Stanford_University_Main_Quad_May_2011_001.jpg), [tile roofs seen from Hoover Tower](https://commons.wikimedia.org/wiki/File:Stanford_University_from_Hoover_Tower_May_2011_004.jpg) and [courtyard palms](https://commons.wikimedia.org/wiki/File:At_Stanford_University.jpg)
 - [Hoover Tower from the Main Quad](https://commons.wikimedia.org/wiki/File:Hoover_Tower_from_Main_Quad.JPG)
 - [Green Library’s Bing Wing](https://commons.wikimedia.org/wiki/File:Stanford_University_Green_Library_Bing_Wing.jpg)
-- [Bing Concert Hall](https://commons.wikimedia.org/wiki/File:Bing_concert_hall_at_Stanford_University.JPG)
-- [Cantor Arts Center](https://commons.wikimedia.org/wiki/File:Cantor_Arts_Center_exterior_wing_1.JPG)

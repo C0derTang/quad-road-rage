@@ -240,7 +240,7 @@ const World = (() => {
           `
         #include <worldpos_vertex>
         vec3 site=(modelMatrix*vec4(transformed,1.)).xyz;
-        campusUV=(vec2(2999.768,3028.457)+vec2(.9659*site.x-.25878*site.z,-.25878*site.x-.9659*site.z)*vec2(1.25757,1.262))/6400.;
+        campusUV=(vec2(1535.768,1364.457)+vec2(.9659*site.x-.25878*site.z,-.25878*site.x-.9659*site.z)*vec2(1.25757,1.262))/2816.;
       `,
         )
       shader.fragmentShader =
@@ -300,10 +300,15 @@ const World = (() => {
               0.1 + Math.random() * 0.22,
             )
           }
-          c.strokeStyle = '#db4135'
-          c.lineWidth = 1
-          c.setLineDash([2, 2])
-          c.strokeRect(-1520, -1700, 3200, 3040)
+          // The paint and physical edge use the same perimeter.
+          c.strokeStyle = '#a5362c'
+          c.lineWidth = 0.58
+          c.beginPath()
+          Campus.ring(Campus.boundary, (x, y, u, v) => {
+            c.moveTo(x, y)
+            c.lineTo(u, v)
+          })
+          c.stroke()
         })
         const mesh = plane(tex, size, size, X, 0, Z, -Math.PI / 2)
         Relief.terrainTile(mesh)
@@ -405,22 +410,9 @@ const World = (() => {
       const n = Math.floor(Math.abs(outline[0] * 721))
       const h =
         measured ??
-        (name === 'Bing Wing'
-          ? 22
-          : name === 'Bing Concert Hall'
-            ? 6.5
-            : name === 'Cantor Arts Center'
-              ? 12
-              : Math.min(ht || (name ? 9 + (n % 4) * 3 : 6 + (n % 3) * 2), 34))
-      const fill =
-        type === 'stadium'
-          ? '#cc5342'
-          : name === 'Bing Concert Hall'
-            ? '#324956'
-            : type
-              ? '#e2bd89'
-              : sand[n % 5]
-      const roof = type === 'stadium' ? '#f2e8d2' : ['#b85e42', '#b25239', '#c86a44'][n % 3]
+        (name === 'Bing Wing' ? 22 : Math.min(ht || (name ? 9 + (n % 4) * 3 : 6 + (n % 3) * 2), 34))
+      const fill = type ? '#e2bd89' : sand[n % 5]
+      const roof = ['#b85e42', '#b25239', '#c86a44'][n % 3]
       const loops = [outline, ...holes],
         points = []
       const vec = (a) => {
@@ -465,14 +457,13 @@ const World = (() => {
           if (length < 2 || Math.hypot(mx - x, mz - z) > 155) return
           if (
             (type === 'church' && v === 37 && t === 37) ||
-            name === 'Bing Concert Hall' ||
-            (name === 'Stanford Bookstore' && mx < 179) ||
+            (name === 'Huang Engineering Center' && mz < 35) ||
             (name === 'Bing Wing' && mx < 204)
           )
             return
           if (!measured) box(roof, mx, h, mz, length + 0.35, 0.54, 0.7, 0, angle)
           if (!measured) box('#ffe8af', mx, h - 0.53, mz, length, 0.3, 0.38, 0, angle)
-          if (type === 'arcade' || type === 'church' || type === 'stadium') return
+          if (type === 'arcade' || type === 'church') return
           if (length > 12 && Math.hypot(mx - x, mz - z) < 115) {
             box('#85492e', mx, 1.55, mz, 3.42, 3.14, 0.32, 0, angle)
             box('#334054', mx, 1.44, mz, 2.94, 2.88, 0.36, 0, angle)
@@ -530,38 +521,22 @@ const World = (() => {
       box('#ba9471', (a + c) / 2, 0.046, (b + d) / 2, c - a + 0.28, 0.092, d - b + 0.28)
       box('#f7e3bd', (a + c) / 2, 0.099, (b + d) / 2, c - a + 0.19, 0.021, d - b + 0.19)
     }
-    if (Math.hypot(x - 582, z + 965) < 230) {
-      for (let j = 0; j < 64; j++) {
-        if (j % 16 < 2) continue
-        const a = ((j + 0.5) * Math.PI) / 32
-        for (let i = 0; i < 12; i++) {
-          const r = 0.564 + 0.009 * i
-          box(
-            i === 5 || i === 11 ? '#fdf2cd' : i % 2 ? '#ba192c' : '#f34e45',
-            582 + Math.cos(a) * 99 * r,
-            i * 1.34 + 0.85,
-            -965 + Math.sin(a) * 109 * r,
-            7.3,
-            1.72,
-            1.3,
-            0,
-            -a - Math.PI / 2,
-          )
-        }
-        if (j % 8 === 3) {
-          let u = 582 + Math.cos(a) * 69,
-            v = -965 + Math.sin(a) * 76
-          pole('#61535c', u, 13, v, 0.28, 26)
-          box('#fff9d4', u, 26, v, 6, 2.5, 1, 0, -a - Math.PI / 2)
-        }
+    // Low cardinal rails keep the skyline visible and show where to turn.
+    Campus.ring(Campus.boundary, (a, b, c, d) => {
+      const count = Math.ceil(Math.hypot(c - a, d - b) / 3.8)
+      const u = (c - a) / count,
+        v = (d - b) / count
+      const yaw = -Math.atan2(v, u)
+      for (let i = 0; i < count; i++) {
+        const X = a + u * i,
+          Z = b + v * i
+        if (Math.hypot(X - x, Z - z) > 190) continue
+        pole('#84302a', X, 0.48, Z, 0.115, 0.96)
+        pole(cream, X, 0.95, Z, 0.13, 0.13)
+        box('#ae3129', X + u / 2, 0.67, Z + v / 2, Math.hypot(u, v) + 0.03, 0.18, 0.15, 0, yaw)
+        box(cream, X + u / 2, 0.77, Z + v / 2, Math.hypot(u, v) + 0.03, 0.045, 0.16, 0, yaw)
       }
-      for (const s of [-1, 1]) {
-        const v = -965 + 50 * s
-        pole('#ffcd35', 582, 1.76, v, 0.21, 3.52)
-        box('#ffcd35', 582, 3.5, v, 6.4, 0.18, 0.17)
-        for (const i of [-3, 3]) pole('#ffcd35', 582 + i, 6.5, v, 0.12, 6.1)
-      }
-    }
+    })
     for (const p of Campus.props) {
       const { x: u, y: v, type } = p
       const d = Math.hypot(u - x, v - z)
@@ -939,22 +914,6 @@ const World = (() => {
             Math.PI / 2 - angle,
           )
         }
-      }
-    }
-    if (Math.hypot(x - 148, z - 250) < 80) {
-      for (let i = 0; i < 116; i++) {
-        const a = i * 2.4,
-          t = (i * 0.17 + g.elapsed * 0.97) % 1,
-          r = 0.81 + 3.54 * t
-        ball(
-          i % 3 ? '#c8eeef' : '#88dbe6',
-          148 + r * Math.cos(a),
-          0.4 + (1 - t) * (3.85 + (i % 3) * 0.69 + 5.2 * t),
-          250.25 + r * Math.sin(a),
-          0.064,
-          0.19,
-          0.064,
-        )
       }
     }
     actor(p, true)

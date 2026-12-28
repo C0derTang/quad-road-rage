@@ -126,33 +126,33 @@ function track(key, gold, silver, points) {
   } catch {}
   return route
 }
-const rush = track('quad.rush', 26, 34, [
-  [0, -625],
-  [0, -545],
-  [0, -433],
-  [43, -367],
-  [53, -292],
-  [37, -232],
-  [2, -173],
+const rush = track('quad.oval.v1', 19, 26, [
+  [0, -408],
+  [0, -374],
+  [38, -343],
+  [55, -286],
+  [49, -233],
+  [24, -193],
+  [0, -168],
   [0, -113],
   [0, -49, 5],
   [0, 16],
 ])
-const late = track('quad.class', 22, 30, [
-  [128, 321],
-  [130, 277, 6],
-  [129, 232, 6],
-  [149, 191, 6],
-  [150, 151, 5],
-  [141, 122, 6],
-  [94, 118, 7],
-  [90, 87, 7],
-  [90, 51, 5],
-  [86, 32, 3.5],
-  [82, 8, 6],
-  [49, 0],
+const late = track('quad.huang.v1', 33, 42, [
+  [263, -150],
+  [236, -172],
+  [178, -172],
+  [151, -148, 6],
+  [151, -80, 5],
+  [151, -15, 4],
+  [125, 0, 6],
+  [88, 0, 4],
   [0, 0],
-  [-58, 0],
+  [-88, 0, 4],
+  [-151, 0, 5],
+  [-234, 0, 5],
+  [-301, 0, 5],
+  [-405, 0],
 ])
 const raceTime = (seconds) => seconds.toFixed(2) + 's'
 function checkpoint(g) {
@@ -288,13 +288,12 @@ function relocate(x, y, angle) {
   refreshLanes()
   if (g.mode === 'tutorial') return
   for (let i = 0; i < 72; i++) g.people.push(spawn(i % 4 === 0))
-  // Cross-traffic between the club tables and Old Union. Set it in motion
-  // before the rider arrives, with enough space for a clean line between pairs.
-  if (Math.hypot(x - 128, y - 253) < 84) {
+  // Crossing traffic on the east approach to the Main Quad.
+  if (Math.hypot(x - 200, y + 155) < 88) {
     const walkers = g.people.filter((b) => !b.bike)
     for (let i = 0; i < 6; i++) {
-      const X = i % 2 ? 134 : 122,
-        Y = 241 + i * 5
+      const X = i % 2 ? 157 : 145,
+        Y = -153 + i * 10
       if (Math.hypot(X - x, Y - y) < 9 || !Campus.valid(X, Y, 1)) continue
       Object.assign(walkers[i], {
         x: X,
@@ -711,7 +710,7 @@ function updateNPC(b, dt) {
     b.y += dt * b.vy
     b.air -= dt * 1.15
     b.step += dt * 9
-    if (b.air <= 0) Object.assign(b, spawn(b.bike, false, true))
+    if (b.air <= 0 || !Campus.playable(b.x, b.y)) Object.assign(b, spawn(b.bike, false, true))
     return
   }
   const x = p.x - b.x,

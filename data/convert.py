@@ -18,7 +18,7 @@ def line(points):
     return coords
 
 def inside(x, y):
-    return -1650 < x < 1810 and -1830 < y < 1470
+    return -840 < x < 640 and -754 < y < 404
 
 def polygon(coords):
     return coords[:-2] if coords[:2] == coords[-2:] else coords

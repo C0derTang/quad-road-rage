@@ -304,130 +304,6 @@ function createLandmarks({ scene, box, pole, part, canvasTex, plane }) {
     block('#623f25', 0, 21.88, 0.25, 36, 0.48, 3.9)
     block(clay, 0, 22.25, 0.28, 36, 0.4, 4.15)
   }
-  const sign = canvasTex(1024, 128, (c, w, h) => {
-    c.fillStyle = '#d1c9b9'
-    c.fillRect(0, 0, w, h)
-    c.fillStyle = '#372d27'
-    c.textAlign = 'center'
-    c.font = 'bold 64px sans-serif'
-    c.fillText('B I N G   C O N C E R T   H A L L', w / 2, 90, w - 75)
-  })
-  plane(sign, 12, 1.5, 196, 6.57, -542.21)
-  function concert() {
-    // Overlapping shells above the glass lobby.
-    for (let j = 0; j < 3; j++) {
-      const radius = 25 + j * 0.36,
-        h = [23, 25, 21.5][j]
-      for (let i = -15; i <= 15; i++) {
-        const theta = (i * pi) / 32
-        const { block } = facade(217, -581, theta)
-        if ((i < -4 ? 0 : i > 4 ? 1 : 2) !== j) continue
-        block(i % 2 ? '#eee4d4' : '#e9dfcf', 0, (h + 6) / 2, radius, 2.51, h - 6, 0.5)
-      }
-    }
-    pole('#ede4d9', 217, 13.7, -581, 24.65, 15.3)
-    const { block, column } = facade(196, -546.79, 0)
-    block('#28404e', 0, 3.35, 0, 32, 6.7, 0.32)
-    for (let i = -10; i <= 10; i++) {
-      block('#15252b', i * 1.6, 3.42, 0.22, 0.1, 6.84, 0.21)
-      if (i % 3 === 0) column('#cdc8c2', i * 1.6, 3.3, 3.2, 0.1, 6.6)
-    }
-    block('#d1c9b9', 0, 6.57, 4.31, 12, 1.5, 0.48)
-    block('#d9d6d4', 0, 6.8, 1.6, 35, 0.49, 5.75)
-    block('#303940', 0, 3, 0.2, 32, 0.19, 0.2)
-  }
-  function cantor() {
-    const { column, block } = facade(-179, -582.2, pi / 2)
-    for (let j = 0; j < 6; j++) {
-      const x = (j - 2.5) * 4.34
-      column(trim, x, 5.5, 2.75, 0.61, 11)
-      column(stone, x, 1, 2.75, 0.88, 2)
-      block(trim, x, 10.6, 2.75, 1.55, 0.81, 1.61)
-    }
-    for (let i = 0; i < 7; i++) block(trim, 0, i * 0.15, 2, 25, 0.28, 7 - i * 0.5)
-    for (let i = -1; i <= 1; i++) {
-      block('#50372b', i * 4.34, 4, 0.32, 3.76, 6.4, 1)
-      block('#242628', i * 4.34, 3.8, 0.84, 3.25, 6, 0.1)
-      block(stone, i * 4.34, 3.8, 0.95, 0.13, 6, 0.14)
-      block(stone, i * 4.34, 5, 0.95, 3.3, 0.13, 0.14)
-    }
-    block(stone, 0, 11.8, 1.5, 25, 1.8, 4.8)
-    for (let j = -24; j <= 24; j++)
-      block(
-        stone,
-        j * 0.5,
-        12.59 + (24 - Math.abs(j)) * 0.07,
-        1.7,
-        0.52,
-        0.25 + (24 - Math.abs(j)) * 0.14,
-        4,
-      )
-    for (const s of sides) block(trim, s * 6.35, 14.36, 1.8, 13.48, 0.61, 5.2, -s * 0.275)
-  }
-  // The Claw. Curving bronze fins share an irregular central spine. Each fin
-  // tapers toward its tip and has a folded ridge that catches the sunlight.
-  function sculpture() {
-    const vertices = []
-    function fin(a, base, profile) {
-      const point = (r, h, w) => [
-        148 + Math.cos(a) * r - Math.sin(a) * w,
-        base + h,
-        250.25 + Math.sin(a) * r + Math.cos(a) * w,
-      ]
-      let prev
-      for (const [r, h, w] of profile) {
-        const next = [point(r, h, -w), point(r + w * 0.56, h, 0), point(r, h, w)]
-        if (prev)
-          for (let i = 0; i < 2; i++) {
-            vertices.push(
-              ...prev[i],
-              ...next[i],
-              ...next[i + 1],
-              ...prev[i],
-              ...next[i + 1],
-              ...prev[i + 1],
-            )
-          }
-        prev = next
-      }
-    }
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.4,
-        h = i % 2 ? 0.32 : 1
-      fin(a, 0.37, [
-        [0.1, 0, 0.3],
-        [1, 0.55, 0.88],
-        [2, 1.2, 0.63],
-        [2.6, 1.93, 0.32],
-        [2.84, 2.48, 0.12],
-        [3, 3, 0.01],
-      ])
-      fin(a + 0.4, 0.56 + h, [
-        [0.14, 0, 0.29],
-        [0.6, 0.45, 0.65],
-        [1.47, 1.25, 0.54],
-        [1.85, 2, 0.3],
-        [1.65, 2.82, 0.16],
-        [1.25, 3.4, 0.01],
-      ])
-    }
-    for (let i = 0; i < 4; i++)
-      fin(i * 1.57 + 0.41, 1.38, [
-        [0.1, 0, 0.5],
-        [0.34, 1.52, 0.63],
-        [0.79, 2.4, 0.41],
-        [1.18, 3.5, 0.24],
-        [1.05, 4.2, 0.12],
-        [0.66, 5.1, 0.01],
-      ])
-    const geo = new T.BufferGeometry()
-    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-    geo.computeVertexNormals()
-    const bronze = new T.Mesh(geo, new T.MeshLambertMaterial({ color: 0x38776a, side: T.DoubleSide }))
-    bronze.position.y = Relief.height(148, 250)
-    bronze.castShadow = bronze.receiveShadow = true
-    scene.add(bronze)
-  }
   function lettering(text, x, h, z, length, height, yaw, bg = '#8c1515', fg = '#fff4df') {
     const label = canvasTex(1024, 160, (c, w, H) => {
       c.fillStyle = bg
@@ -440,84 +316,31 @@ function createLandmarks({ scene, box, pole, part, canvasTex, plane }) {
     })
     plane(label, length, height, x, h, z, 0, yaw)
   }
-  sculpture()
-  lettering('Stanford Bookstore', 174.87, 6.5, 252, 23, 2.54, -pi / 2, '#f3e5cd', '#861529')
-  lettering('Old Union', 72.2, 6.6, 251, 14, 2.1, pi / 2)
-  lettering('Tresidder Union', 51.46, 5.18, 329, 18, 2.25, pi / 2)
   lettering('Green Library', 201, 18.52, 0.35, 16, 1.6, -pi / 2, '#dab787', '#503525')
-  const clubs = ['Bike Club', 'Free Boba', 'Club Fair']
-  clubs.forEach((text, i) =>
-    lettering(text, 134.73, 2.49, 230.5 + i * 4.1, 3.9, 0.76, -pi / 2, i === 1 ? '#2b745e' : '#8c1515'),
-  )
-  function plaza() {
-    // Pale coping, brick course, pool and spray at the mapped water boundary.
-    for (let i = 0; i < 32; i++) {
-      const a = (i * pi) / 16,
-        dx = Math.cos(a),
-        dz = Math.sin(a)
-      for (const [r, h, w, col] of [
-        [6.39, 0.24, 0.56, '#a86045'],
-        [6.44, 0.47, 0.62, '#ecd9b7'],
-      ]) {
-        box(col, 148 + dx * r, h, 250.25 + dz * r, w, 0.23, 1.31, 0, -a)
+  // The octagonal entrance to Huang faces the Engineering Quad lawn.
+  const huang = Campus.buildings.find((b) => b[0] === 'Huang Engineering Center')
+  function engineering() {
+    if (!huang) return
+    const h = Math.min(14, Relief.roofs.get(huang) || 12)
+    Campus.ring(huang[2], (x, z, u, v) => {
+      const mid = (z + v) / 2
+      if (mid > 34 || Math.hypot(u - x, v - z) < 0.3) return
+      const { block } = facade((x + u) / 2, mid, -Math.atan2(v - z, u - x))
+      const width = Math.hypot(u - x, v - z)
+      block('#324c59', 0, h * 0.5, 0.11, width, h, 0.23)
+      for (let j = 0; j < Math.ceil(width / 1.8); j++) {
+        block('#a8afa5', -width / 2 + (j * width) / Math.ceil(width / 1.8), h * 0.5, 0.26, 0.13, h, 0.17)
       }
-    }
-    pole('#458d97', 148, 0.18, 250.25, 6.38, 0.36)
-    pole('#2e5045', 148, 1.46, 250.25, 0.49, 2.5)
-    box('#594032', 51, 5.18, 329, 0.89, 2.36, 18.12)
-    box('#594032', 71.8, 6.6, 251, 0.77, 2.2, 14.12)
-    const { block, column } = facade(177.5, 251.3, -pi / 2)
-    block('#324043', 0, 2.61, 0.28, 30.8, 5.22, 0.62)
-    for (let i = -6; i <= 6; i++) {
-      block('#191e25', i * 2.5, 2.61, 0.65, 0.14, 5.22, 0.27)
-      if (i % 2 === 0) column('#e5c7a0', i * 2.5, 2.56, 2, 0.3, 5.12)
-    }
-    block('#e3c393', 0, 6.25, 1.25, 31, 3.2, 2.66)
-    block('#ac4b2e', 0, 7.89, 1.11, 33, 0.41, 4.8)
-    for (let k = 0; k < 3; k++) block('#d0b799', 0, k * 0.15, 2.61, 30, 0.16, 4.8 - k * 0.84)
-    // Student tables on the lawn off the main bike line.
-    for (let j = 0; j < 3; j++) {
-      const z = 230.5 + j * 4.1,
-        cloth = j === 1 ? '#2b745e' : '#8c1515'
-      box(cloth, 136.3, 2.61, z, 3.1, 0.35, 3.91)
-      box(cloth, 135.5, 0.54, z, 1.05, 1.06, 3.29)
-      box('#f6eee3', 135.5, 1.09, z, 1.12, 0.09, 3.39)
-      for (const side of sides) {
-        pole('#d5d4cd', 135, 1.22, z + side * 1.81, 0.055, 2.45)
-        box('#ffcf5a', 135.46, 1.2, z + side, 0.48, 0.14, 0.45)
-      }
-    }
-    for (const [x, z] of [
-      [137, 269],
-      [153, 269],
-      [151, 232],
-      [171, 233],
-      [172, 270],
-    ]) {
-      pole('#725239', x, 3, z, 0.44, 6)
-      for (let i = 0; i < 9; i++) {
-        const a = 2.4 * i
-        part(
-          'round',
-          i % 2 ? '#557732' : '#789446',
-          x + Math.cos(a) * 2,
-          6.95 + Math.sin(i * 4),
-          z + Math.sin(a) * 2,
-          5.8,
-          5.24,
-          5.36,
-        )
-      }
-    }
+      for (let i = 1; i <= 3; i++) block(trim, 0, (i * h) / 3, 0.32, width + 0.1, 0.32, 0.65)
+      block('#735539', 0, h + 0.2, 0.42, width + 0.4, 0.3, 1)
+    })
   }
+  lettering('Huang Engineering Center', -355.7, 5.4, 7.15, 12.8, 1.55, pi)
   hoover()
   const models = [
     [0, 0, quad],
-    [148, 250, plaza],
-
+    [-400, 0, engineering],
     [203, 0, library],
-    [217, -581, concert],
-    [-179, -582, cantor],
   ]
   return (x, z) => {
     for (const [u, v, draw] of models) if (Math.hypot(x - u, z - v) < 239) draw()

@@ -25,14 +25,14 @@ async function check() {
       return {
         roofs: Relief.roofs.size,
         quad: Relief.height(0, 0),
-        palm: Relief.height(0, -855),
+        oval: Relief.height(0, -402),
         aerial: campusPhoto.naturalWidth,
         trees: Relief.trees.length / 3,
       }
     })
-    assert.ok(coverage.roofs > 4000 && coverage.trees > 10000)
-    assert.equal(coverage.aerial, 4096)
-    assert.ok(Math.abs(coverage.quad) < 1 && coverage.quad - coverage.palm > 3)
+    assert.ok(coverage.roofs > 200 && coverage.trees > 1500)
+    assert.equal(coverage.aerial, 2048)
+    assert.ok(Math.abs(coverage.quad) < 1 && coverage.quad - coverage.oval > 3)
 
     await page.keyboard.down('w')
     await lesson(1)
@@ -86,15 +86,23 @@ async function check() {
     await page.reload()
     assert.equal(await page.textContent('#record'), '000400')
     await page.click('#explore')
-    await page.fill('#search', 'palm drive')
-    await page.locator('#places button').first().click()
+    assert.deepEqual(await page.locator('#places button').allTextContents(), [
+      'Main Quad',
+      'The Oval',
+      'Hoover Tower',
+      'Engineering Quad',
+    ])
+    // Reject a dropped pin west of the Oval even though it's within the map rectangle.
+    await page.locator('#atlas').click({ position: { x: 165, y: 178 } })
+    assert.equal(await page.textContent('#destination'), 'Main Quad')
+    await page.getByRole('button', { name: 'The Oval', exact: true }).click()
     await page.click('#travel')
     assert.equal(await page.evaluate(() => game.mode), 'free')
     await page.keyboard.down('w')
-    await page.waitForFunction(() => game.player.y > -848)
+    await page.waitForFunction(() => game.player.y > -395)
     await page.keyboard.up('w')
     await page.keyboard.down('Shift')
-    await page.waitForFunction(() => game.player.y > -755 && game.player.speed > 28)
+    await page.waitForFunction(() => game.player.y > -313 && game.player.speed > 28)
     assert.equal(await page.evaluate(() => game.player.boosting), true)
     await page.keyboard.down('Space')
     await page.waitForFunction(() => !game.player.boosting)
@@ -113,11 +121,46 @@ async function check() {
     assert.equal(await page.evaluate(() => game.high || game.orbit), false)
     await page.keyboard.press('Tab')
     await page.click('#zoomIn')
-    await page.getByRole('button', { name: 'Stanford Stadium', exact: true }).click()
-    await page.click('#travel')
-    assert.equal(await page.evaluate(() => Math.round(game.player.x)), 582)
-    assert.equal(await page.evaluate(() => game.time), 75)
-    await page.click('#radar')
+    for (const name of ['Engineering Quad', 'Hoover Tower', 'Main Quad']) {
+      await page.getByRole('button', { name, exact: true }).click()
+      await page.click('#travel')
+      assert.equal(await page.evaluate(() => Campus.district(game.player.x, game.player.y)), name)
+      assert.equal(await page.evaluate(() => game.time), 75)
+      assert.ok(await page.evaluate(() => game.people.every((b) => Campus.playable(b.x, b.y))))
+      await page.click('#radar')
+    }
+    assert.ok(
+      await page.evaluate(() => {
+        const excluded = [
+          [0, -855],
+          [148, 250],
+          [582, -965],
+          [-317, -235],
+          [204, 0],
+          [-548, 312],
+        ]
+        if (excluded.some(([x, y]) => Campus.valid(x, y) || Campus.playable(x, y))) return false
+        if ([...rush.gates, ...late.gates].some((g) => !Campus.valid(g.x, g.y, 0.81))) return false
+        // Ram the four outer rails at full boost.
+        for (const [x, y, vx, vy] of [
+          [0, -425, 0, -30],
+          [-520, 0, -30, 0],
+          [325, -155, 30, 0],
+          [115, 80, 0, 30],
+        ]) {
+          const b = { id: 0, x, y, vx, vy, speed: 30 }
+          let hit = false
+          for (let i = 0; i < 50; i++) {
+            b.x += b.vx * 0.01
+            b.y += b.vy * 0.01
+            if (Campus.resolve(b, 0.81)) hit = true
+            if (!Campus.playable(b.x, b.y)) return false
+          }
+          if (!hit) return false
+        }
+        return true
+      }),
+    )
     await page.click('#closeMap')
     await page.keyboard.press('Escape')
     await page.click('#home')
@@ -131,21 +174,38 @@ async function check() {
     await page.keyboard.down('Shift')
     await page.waitForFunction(() => game.gate === 1, null, { timeout: 7000 })
     await page.keyboard.up('Shift')
-    // Check each remaining gate and the race record without relying on random traffic.
-    await page.evaluate(() => {
-      game.people = []
-      game.race = 24
-      while (game.gate < game.track.gates.length) {
-        const gate = game.track.gates[game.gate]
-        Object.assign(game.player, { x: gate.x, y: gate.y, vx: 0, vy: 0 })
-        update(0.01)
-        if (gate === game.track.gates[game.gate]) throw Error('gate did not advance')
-      }
-    })
+    // Ride the entire line with normal steering and no random traffic. No teleports.
+    const steerCourse = () =>
+      page.evaluate(() => {
+        const g = game,
+          p = g.player
+        g.people = []
+        keys.add('ShiftLeft')
+        let hops = 0,
+          lean = 0,
+          peak = 0
+        for (let i = 0; i < 4500 && g.gate < g.track.gates.length; i++) {
+          const gate = g.track.gates[g.gate]
+          stickX = clamp(diff(Math.atan2(gate.y - p.y, gate.x - p.x), p.angle) * 5, -1, 1)
+          const flying = p.hop > 0
+          const speed = p.speed
+          update(0.01)
+          if (!Campus.playable(p.x, p.y) || p.speed < speed - 1)
+            throw Error('Obstruction near gate ' + g.gate)
+          if (!flying && p.hop) hops++
+          peak = Math.max(peak, p.fov)
+          lean = Math.max(lean, Math.abs(p.lean))
+        }
+        g.race = g.elapsed
+        return { hops, lean, peak, gate: g.gate }
+      })
+    const ovalRun = await steerCourse()
+    assert.equal(ovalRun.gate, 9)
+    assert.ok(ovalRun.hops >= 2)
     await page.waitForSelector('#results', { state: 'visible' })
     assert.equal(await page.textContent('#heading'), 'Gold!')
     assert.equal(await page.textContent('#record'), '000400')
-    assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.rush')) >= 24))
+    assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.oval.v1')) > 12))
     await page.click('#again')
     assert.deepEqual(await page.evaluate(() => [game.mode, game.gate, game.race]), ['rush', 0, 0])
     await page.keyboard.press('Escape')
@@ -154,33 +214,13 @@ async function check() {
     await page.keyboard.press('Tab')
     assert.equal(await page.isDisabled('#travel'), true)
     await page.click('#closeMap')
-    // Ride the entire line with normal steering and no random traffic. No teleports.
-    const run = await page.evaluate(() => {
-      const g = game,
-        p = g.player
-      g.people = []
-      keys.add('ShiftLeft')
-      let hops = 0,
-        lean = 0,
-        peak = 0
-      for (let i = 0; i < 3000 && g.gate < g.track.gates.length; i++) {
-        const gate = g.track.gates[g.gate]
-        stickX = clamp(diff(Math.atan2(gate.y - p.y, gate.x - p.x), p.angle) * 5, -1, 1)
-        const flying = p.hop > 0
-        update(0.01)
-        if (!flying && p.hop) hops++
-        peak = Math.max(peak, p.fov)
-        lean = Math.max(lean, Math.abs(p.lean))
-      }
-      g.race = g.elapsed
-      return { hops, lean, peak, gate: g.gate }
-    })
+    const run = await steerCourse()
     assert.equal(run.gate, 13)
     assert.ok(run.hops >= 5 && run.lean > 0.4 && run.peak > 7 && run.peak < 14)
     await page.waitForSelector('#results', { state: 'visible' })
     assert.equal(await page.evaluate(() => game.mode), 'late')
-    assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.class')) > 15))
-    assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.rush')) >= 24))
+    assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.huang.v1')) > 25))
+    assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.oval.v1')) > 12))
     await page.click('#again')
     const cues = await page.evaluate(() => {
       const g = game,
@@ -236,7 +276,7 @@ async function check() {
     assert.deepEqual(cues, [true, true, true, true, true])
     assert.deepEqual(errors, [])
     console.log(
-      'Passed tutorial, mute, 3D ride, scoring, pause, unlimited boost, skid, results, restart, local best, free ride, 3D survey, aerial image, orbit and zoom, map travel, church texture, both races, lean, FOV, curb hops and directional cues',
+      'Passed tutorial, mute, 3D ride, scoring, pause, unlimited boost, skid, results, restart, local best, free ride, 3D survey, aerial image, orbit and zoom, four-area travel and barriers, church texture, both races, lean, FOV, curb hops and directional cues',
     )
   } finally {
     await browser.close()

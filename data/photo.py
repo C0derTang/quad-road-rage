@@ -6,8 +6,8 @@ import subprocess
 
 url = (
     "https://gis.wildlife.ca.gov/images/rest/services/Base_Remote_Sensing/"
-    "NAIP_2022/ImageServer/exportImage?bbox=-13602931,4495833,-13596531,4502233"
-    "&bboxSR=3857&imageSR=3857&size=4096,4096&format=jpg&compressionQuality=89&f=image&bandIds=0,1,2"
+    "NAIP_2022/ImageServer/exportImage?bbox=-13601467,4497497,-13598651,4500313"
+    "&bboxSR=3857&imageSR=3857&size=2048,2048&format=jpg&compressionQuality=89&f=image&bandIds=0,1,2"
 )
 raw = subprocess.check_output(["curl", "-fsSL", "--retry", "2", url])
 if raw[:2] != b"\xff\xd8":

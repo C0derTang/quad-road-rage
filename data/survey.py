@@ -137,7 +137,9 @@ def canopy(points, grid):
     row, col = np.where(
         (ndimage.maximum_filter(surface, 4) == surface) & (surface > 4) & (crowns < 52)
     )
-    return np.array([col * 3 + X0, row * 3 + Y0, np.rint(crowns[row, col] * 10)]).T
+    x, z = col * 3 + X0, row * 3 + Y0
+    mask = (x > -840) & (x < 640) & (z > -754) & (z < 404)
+    return np.array([x, z, np.rint(crowns[row, col] * 10)]).T[mask]
 
 
 def footprints():
@@ -248,10 +250,13 @@ def build():
         "roofs",
         len(blocks),
     )
+    # Crop after interpolation to keep the same sampling origin and
+    # neighbourhood at the edge of the four-area scenery buffer.
+    grid = grid[112:357, 90:335]
     result = dict(
-        x=X0,
-        z=Y0,
-        n=N,
+        x=X0 + 90 * STEP,
+        z=Y0 + 112 * STEP,
+        n=len(grid),
         step=STEP,
         datum=DATUM,
         points=len(data),

@@ -1,7 +1,16 @@
 // World X/Z coordinates in metres. In the simulation Z is called y.
 const Campus = (() => {
   const water = MapData.fields.filter(([k]) => k === 'water' || k === 'swimming_pool')
-  const bounds = [-1520, -1700, 1680, 1340]
+  // One continuous perimeter. The narrow western link follows the mall
+  // between Main Quad and the lawn in front of Huang Engineering Center.
+  const boundary = [
+    -22, -432, 22, -432, 72, -380, 91, -300, 85, -224, 108, -188, 312, -188, 334, -164, 334, -39, 306,
+    -26, 167, -26, 167, 68, 145, 87, -145, 87, -166, 68, -166, 12, -276, 12, -289, 34, -289, 68, -316,
+    82, -501, 82, -527, 56, -527, -62, -505, -84, -296, -84, -288, -16, -270, -10, -166, -10, -166, -147,
+    -134, -165, -96, -187, -85, -224, -91, -300, -72, -380,
+  ]
+  const bounds = extents(boundary)
+  const playable = (x, y) => inside(boundary, x, y)
   const { buildings, roads, fields, trees, fountains } = MapData
   const props = [],
     edges = [],
@@ -98,15 +107,13 @@ const Campus = (() => {
       }
       bumped = true
     }
-    const x = clamp(b.x, bounds[0], bounds[2]),
-      y = clamp(b.y, bounds[1], bounds[3])
-    if (x !== b.x || y !== b.y) {
-      if (b.id === 0) {
-        if (b.x !== x) b.vx *= -0.4
-        if (b.y !== y) b.vy *= -0.4
-      }
+    // Backstop for very large displacements or a squeeze between a wall
+    // and the boundary. Ordinary impacts slide along the indexed rail.
+    if (!playable(b.x, b.y)) {
+      const [x, y] = clearSpot(b.x, b.y)
       b.x = x
       b.y = y
+      b.vx = b.vy = 0
       bumped = true
     }
     return bumped
@@ -138,14 +145,7 @@ const Campus = (() => {
     return box[0] < x + r && box[1] < y + r && box[2] > x - r && box[3] > y - r
   }
   function valid(x, y, r = 1) {
-    if (
-      x < bounds[0] + 3 ||
-      x > bounds[2] - 3 ||
-      y < bounds[1] + 3 ||
-      y > bounds[3] - 3 ||
-      blocked(x, y, r)
-    )
-      return false
+    if (!playable(x, y) || blocked(x, y, r)) return false
     if (water.some(([, a, box]) => near(box, x, y, r) && inside(a, x, y))) return false
     return !buildings.some(
       ([, h, a, holes, box]) =>
@@ -184,20 +184,7 @@ const Campus = (() => {
   }
   addBlock(-17, 37, 34, 47, 17, 'church')
   addBlock(265, -99, 20, 20, 77, 'tower')
-  for (let j = 0; j < 32; j++) {
-    if (j % 8 === 0) continue
-    const pts = []
-    for (const [i, r] of [
-      [j, 1],
-      [j + 1, 1],
-      [j + 1, 0.66],
-      [j, 0.66],
-    ]) {
-      const a = (i * Math.PI) / 16
-      pts.push(582 + 99 * r * Math.cos(a), -965 + 109 * r * Math.sin(a))
-    }
-    buildings.push(['', 18, pts, [], null, 'stadium'])
-  }
+  ring(boundary, (x, y, u, v) => edge(x, y, u, v, 0.24))
   for (const b of buildings) {
     b[4] = extents(b[2])
     for (const a of [b[2], ...b[3]])
@@ -211,12 +198,7 @@ const Campus = (() => {
       ring(f[1], edge)
     }
   }
-  roads.push(
-    ['Lasuen Mall', 7, [128.7, 296.3, 128, 331]],
-    ['White Plaza', 5, [129, 232, 149, 191]],
-    ['Main Quad', 7, [-170, 0, 170, 0]],
-    ['Main Quad', 7, [0, -39, 0, 32]],
-  )
+  roads.push(['Main Quad', 7, [-170, 0, 170, 0]], ['Main Quad', 7, [0, -39, 0, 32]])
   for (const road of roads) {
     const [name, w, a] = road
     road.push(extents(a))
@@ -231,37 +213,26 @@ const Campus = (() => {
     }
   }
   function prop(type, x, y, r) {
-    // Keep the approaches to the three entrance plazas clear.
+    // Keep the mall approach to the Engineering Quad and the east gate clear.
     if (
-      (type === 'oak' || type === 'rack' || type === 'bench') &&
-      ((x > 152 && x < 204 && Math.abs(y) < 8.5) ||
-        (x > -179 && x < -134 && Math.abs(y + 582) < 7) ||
-        (y < -501 && y > -547 && Math.abs(x - 198) < 11))
+      ['oak', 'rack', 'bench', 'cypress', 'lamp'].includes(type) &&
+      ((x > -365 && x < -348 && y >= 0 && y < 10) ||
+        Math.hypot(x - 183, y + 175) < 9 ||
+        (x > -470 && x < 203 && Math.abs(y) < 4.5) ||
+        (Math.abs(x - 151) < 4.5 && y > -176 && y < 0) ||
+        (Math.abs(y + 172) < 4.5 && x > 145 && x < 245))
     )
       return
-    if (type === 'cypress' && x > 130 && x < 138 && y > 207 && y < 220) return
-    if (type === 'oak' && x > 140 && x < 152 && y > 174 && y < 207) return
     props.push({ x, y, type })
     if (r) edge(x, y, x, y, r, type === 'garden')
   }
-  for (const [x, y] of [
-    [137, 269],
-    [153, 269],
-    [151, 232],
-    [171, 233],
-    [172, 270],
-  ])
-    edge(x, y, x, y, 0.44)
-  edge(135.5, 229, 135.5, 240, 0.54)
   prop('fountain', 184, 0, 2.2)
   for (const [x, y] of fountains) prop('fountain', x, y, 2.2)
   for (const [x, y] of trees) {
     if ((Math.abs(x) < 97 && Math.abs(y) < 52) || (Math.abs(x) < 19 && y < -145)) continue
-    if (x > 553 && x < 614 && y < -905 && y > -1024) continue
     prop('oak', x, y, 0.29)
   }
-  for (let i = 0; i < 87; i++) {
-    let y = -1595 + i * 18
+  for (let y = -641; y <= -47; y += 18) {
     for (let s of [-1, 1]) {
       let x = s * (y > -414 ? 76 : 12)
       prop('palm', x, y, 0.33)
@@ -279,12 +250,7 @@ const Campus = (() => {
   }
   for (let i = 0; i < lanes.length; i += 7) {
     const { x, y, w, angle } = lanes[i]
-    if (
-      (Math.abs(x) < 155 && Math.abs(y) < 130) ||
-      (Math.abs(x) < 58 && y < -190) ||
-      Math.hypot(x - 582, y + 965) < 78
-    )
-      continue
+    if ((Math.abs(x) < 155 && Math.abs(y) < 130) || (Math.abs(x) < 58 && y < -190)) continue
     const u = x - Math.sin(angle) * (w * 0.5 + 2.1),
       v = y + Math.cos(angle) * (w * 0.5 + 2.1)
     if (!blocked(u, v, 2)) prop(i % 5 === 0 ? 'bench' : i % 5 === 2 ? 'rack' : 'oak', u, v, 0.34)
@@ -292,13 +258,7 @@ const Campus = (() => {
   // Extend landscaping along mapped streets beyond the academic core.
   for (let i = 0; i < lanes.length; i += 3) {
     const { x, y, w, angle, len } = lanes[i]
-    if (
-      len < 7 ||
-      Math.hypot(x - 582, y + 965) < 78 ||
-      (Math.abs(x) < 155 && Math.abs(y) < 144) ||
-      (Math.abs(x) < 62 && y < 0)
-    )
-      continue
+    if (len < 7 || (Math.abs(x) < 155 && Math.abs(y) < 144) || (Math.abs(x) < 62 && y < 0)) continue
     const side = i % 2 ? 1 : -1
     const u = x - Math.sin(angle) * (w * 0.5 + 2.5) * side,
       v = y + Math.cos(angle) * (w * 0.5 + 2.5) * side
@@ -315,15 +275,12 @@ const Campus = (() => {
     [-96, 38, -84, 38],
     [84, 58, 96, 58],
     [-96, 58, -84, 58],
-    [116, 275, 177, 275],
-    [116, 228, 177, 228],
-    [132, 190, 156, 190],
-    [140, 139, 155, 139],
-    [80, 127, 80, 141],
-    [110, 113, 110, 126],
+    [145, -122, 157, -122],
+    [145, -42, 157, -42],
+    [-155, -5, -155, 5],
+    [-300, -5, -300, 5],
+    [-403, -5, -403, 5],
     [152, -5, 152, 5],
-    [123, 236, 123, 263],
-    [158, 236, 158, 263],
     [-12, -418, 12, -418],
     [-12, -158, 12, -158],
   ]
@@ -348,62 +305,23 @@ const Campus = (() => {
         Math.max(l.y, l.v) > y - r,
     )
   }
-  function district(x, y) {
-    if (Math.hypot(x - 275, y + 89) < 74) return 'Hoover Tower'
-    if (Math.abs(x) < 21 && y >= -11 && y < 38) return 'Memorial Church'
-    if (x > 113 && x < 165 && y > 202 && y < 293) return 'White Plaza'
-    if (x > 138 && x < 162 && y > 30 && y <= 202) return 'Lasuen Mall'
-    if (x > 78 && x < 139 && y > 112 && y < 132) return 'Escondido Mall'
-    if (x > 79 && x < 98 && y > 36 && y < 112) return 'Main Quad'
-    if (x > 168 && x < 188 && y > 235 && y < 269) return 'Bookstore'
-    if (y < -414 && Math.abs(x) < 26) return 'Palm Drive'
-    if (y < -132 && y >= -414 && Math.abs(x) < 79) return 'The Oval'
-    return nearest(x, y).name
-  }
   const landmarks = [
     ['Main Quad', 0, -21, 90],
-    ['Memorial Church', -8, -9, 80],
-    ['The Oval', 0, -267, -90],
-    ['Palm Drive', 0, -855, 90],
-    ['Hoover Tower', 217, -189, 49],
-    ['Green Library', 163, -4, 6],
-    ['White Plaza', 118, 264, -32],
-    ['Tresidder Union', 87, 330, 180],
-    ['Meyer Green', 296, 131, 180],
-    ['Engineering Quad', -316, -17, 90],
-    ['West Campus', -548, 312, -90],
-    ['Lake Lagunita', -334, 501, 90],
-    ['Red Barn', -1091, 630, 90],
-    ['Cantor Arts Center', -146, -582, 180],
-    ['Bing Concert Hall', 197, -511, -90],
-    ['Medical Center', -704, -543, -90],
-    ['Stanford Stadium', 582, -965, -90],
-    ['Maples Pavilion', 769, -388, -90],
-    ['Sunken Diamond', 912, -744, 180],
-    ['Business School', 684, -178, 0],
-    ['East Campus', 586, 201, 180],
-    ['Escondido Village', 1324, -132, -90],
-    ['Rains Houses', 1150, 369, -90],
-    ['Faculty Housing', 623, 788, 0],
-    ['Stanford West', -1140, -961, -90],
+    ['The Oval', 0, -402, 90],
+    ['Hoover Tower', 183, -175, 43],
+    ['Engineering Quad', -363, -23, 76],
   ].map(([name, x, y, angle]) => {
     const [u, v] = clearSpot(x, y)
     return { name, x: u, y: v, angle: (angle * Math.PI) / 180 }
   })
   function nearest(x, y) {
-    if (Math.abs(x) < 20 && y < -420) return landmarks[3]
-    if (Math.abs(x) < 85 && Math.abs(y) < 38) return landmarks[0]
-    if (x >= 109 && x <= 179 && y >= 210 && y <= 295) return landmarks[6]
-    let result = null,
-      d = Infinity
-    for (let l of landmarks) {
-      const t = (l.x - x) ** 2 + (l.y - y) ** 2
-      if (t < d) {
-        d = t
-        result = l
-      }
-    }
-    return result
+    if (x < -217) return landmarks[3]
+    if (x > 166 || (x > 137 && y < -128)) return landmarks[2]
+    if (y < -139 && Math.abs(x) < 120) return landmarks[1]
+    return landmarks[0]
+  }
+  function district(x, y) {
+    return nearest(x, y).name
   }
   const colors = {
     park: '#93b354',
@@ -461,23 +379,6 @@ const Campus = (() => {
       }
     }
     c.setLineDash([])
-    // Paving, brick borders and inset lawns around the Claw and Lasuen Mall.
-    c.fillStyle = '#b7654e'
-    c.fillRect(115, 226, 63, 51)
-    c.fillStyle = '#dec8ad'
-    c.fillRect(116, 227, 61, 49)
-    for (const y of [227, 263]) {
-      c.fillStyle = '#ac5a44'
-      c.fillRect(132, y, 24, 13)
-      c.fillStyle = '#84aa5a'
-      c.fillRect(132.45, y + 0.45, 23.1, 12.1)
-    }
-    c.fillStyle = '#a3523a'
-    for (const i of [122, 135, 158, 166]) c.fillRect(i, 227, 0.24, 48)
-    c.fillStyle = '#4babb4'
-    c.beginPath()
-    c.arc(148, 250.25, 6.5, 0, Math.PI * 2)
-    c.fill()
     c.fillStyle = '#d5b899'
     c.fillRect(-98, -40, 196, 80)
     c.fillStyle = '#e3c9a8'
@@ -496,10 +397,6 @@ const Campus = (() => {
     c.fillStyle = '#b42832'
     c.fillText('S', -3, -270)
     c.restore()
-    c.fillStyle = '#55af64'
-    c.fillRect(552, -1016, 60, 102)
-    c.fillStyle = '#ffffffaa'
-    for (let i = 0; i <= 10; i++) c.fillRect(552, -1016 + 10 * i, 60, 0.26)
     if (atlas) {
       for (const [, h, a, holes] of buildings) {
         path(c, a)
@@ -519,6 +416,8 @@ const Campus = (() => {
   }
   return {
     bounds,
+    boundary,
+    playable,
     props,
     buildings,
     fields,

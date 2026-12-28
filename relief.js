@@ -29,7 +29,7 @@ const Relief = (() => {
       south = x * 0.25878 + z * 0.9659
     const lat = ((37.4269 + (65 - south) / 111000) * Math.PI) / 180
     const y = 6378137 * Math.asinh(Math.tan(lat))
-    return [(2999.768 + east * 1.25757) / 6400, (y - 4495833) / 6400]
+    return [(1535.768 + east * 1.25757) / 2816, (y - 4497497) / 2816]
   }
   const roofs = new Map(),
     trees = unpack(SurveyData.trees)
@@ -84,7 +84,7 @@ const Relief = (() => {
         let h = data[i++] / 10
         // Join the detailed facades without lowering their arches below the roof.
         if (b[0] === 'Bing Wing' && x < 211 && Math.abs(z) < 18) h = Math.max(h, 22 + height(203, 0))
-        if (b[0] === 'Stanford Bookstore' && x < 181) h = Math.max(h, 7.8 + height(177, 251))
+
         m.pos.push(x, h, z)
         m.uv.push(...uv(x, z))
       }
@@ -173,14 +173,7 @@ const Relief = (() => {
       const x = trees[i],
         z = trees[i + 1],
         h = trees[i + 2] * 0.1
-      if (
-        h < 5.8 ||
-        (Math.abs(x) < 95 && Math.abs(z) < 40) ||
-        (x > 108 && x < 180 && z > 219 && z < 287) ||
-        (Math.abs(x) < 17 && z < -150) ||
-        (Math.abs(x - 582) < 64 && Math.abs(z + 965) < 68)
-      )
-        continue
+      if (h < 5.8 || (Math.abs(x) < 95 && Math.abs(z) < 40) || (Math.abs(x) < 17 && z < -150)) continue
       const key = Math.floor(x / 144) * 1000 + Math.floor(z / 144)
       if (!areas.has(key)) areas.set(key, [])
       areas.get(key).push({ x, z, h })
