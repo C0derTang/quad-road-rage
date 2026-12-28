@@ -191,6 +191,7 @@ function createLandmarks({ scene, box, pole, part, canvasTex, plane }) {
   }
   function hoover() {
     const ivory = '#eedcba'
+    box('#eed9b4', 275, 28, -89, 20, 56, 20)
     for (let i = 0; i < 4; i++) {
       const { block, arch } = facade(275, -89, (i * pi) / 2)
       for (const s of sides) {
@@ -303,9 +304,156 @@ function createLandmarks({ scene, box, pole, part, canvasTex, plane }) {
       )
     for (const s of sides) block(trim, s * 6.35, 14.36, 1.8, 13.48, 0.61, 5.2, -s * 0.275)
   }
+  // The Claw. Curving bronze fins share an irregular central spine. Each fin
+  // tapers toward its tip and has a folded ridge that catches the sunlight.
+  function sculpture() {
+    const vertices = []
+    function fin(a, base, profile) {
+      const point = (r, h, w) => [
+        148 + Math.cos(a) * r - Math.sin(a) * w,
+        base + h,
+        250.25 + Math.sin(a) * r + Math.cos(a) * w,
+      ]
+      let prev
+      for (const [r, h, w] of profile) {
+        const next = [point(r, h, -w), point(r + w * 0.56, h, 0), point(r, h, w)]
+        if (prev)
+          for (let i = 0; i < 2; i++) {
+            vertices.push(
+              ...prev[i],
+              ...next[i],
+              ...next[i + 1],
+              ...prev[i],
+              ...next[i + 1],
+              ...prev[i + 1],
+            )
+          }
+        prev = next
+      }
+    }
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.4,
+        h = i % 2 ? 0.32 : 1
+      fin(a, 0.37, [
+        [0.1, 0, 0.3],
+        [1, 0.55, 0.88],
+        [2, 1.2, 0.63],
+        [2.6, 1.93, 0.32],
+        [2.84, 2.48, 0.12],
+        [3, 3, 0.01],
+      ])
+      fin(a + 0.4, 0.56 + h, [
+        [0.14, 0, 0.29],
+        [0.6, 0.45, 0.65],
+        [1.47, 1.25, 0.54],
+        [1.85, 2, 0.3],
+        [1.65, 2.82, 0.16],
+        [1.25, 3.4, 0.01],
+      ])
+    }
+    for (let i = 0; i < 4; i++)
+      fin(i * 1.57 + 0.41, 1.38, [
+        [0.1, 0, 0.5],
+        [0.34, 1.52, 0.63],
+        [0.79, 2.4, 0.41],
+        [1.18, 3.5, 0.24],
+        [1.05, 4.2, 0.12],
+        [0.66, 5.1, 0.01],
+      ])
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    geo.computeVertexNormals()
+    const bronze = new T.Mesh(geo, new T.MeshLambertMaterial({ color: 0x38776a, side: T.DoubleSide }))
+    bronze.castShadow = bronze.receiveShadow = true
+    scene.add(bronze)
+  }
+  function lettering(text, x, h, z, length, height, yaw, bg = '#8c1515', fg = '#fff4df') {
+    const label = canvasTex(1024, 160, (c, w, H) => {
+      c.fillStyle = bg
+      c.fillRect(0, 0, w, H)
+      c.fillStyle = fg
+      c.font = 'bold 109px Georgia,serif'
+      c.textAlign = 'center'
+      c.fillText(text, w / 2, 116, w - 64)
+      for (const y of [7, H - 10]) c.fillRect(7, y, w - 14, 3)
+    })
+    plane(label, length, height, x, h, z, 0, yaw)
+  }
+  sculpture()
+  lettering('Stanford Bookstore', 174.87, 6.5, 252, 23, 2.54, -pi / 2, '#f3e5cd', '#861529')
+  lettering('Old Union', 72.2, 6.6, 251, 14, 2.1, pi / 2)
+  lettering('Tresidder Union', 51.46, 5.18, 329, 18, 2.25, pi / 2)
+  lettering('Green Library', 201, 18.52, 0.35, 16, 1.6, -pi / 2, '#dab787', '#503525')
+  const clubs = ['Bike Club', 'Free Boba', 'Club Fair']
+  clubs.forEach((text, i) =>
+    lettering(text, 134.73, 2.49, 230.5 + i * 4.1, 3.9, 0.76, -pi / 2, i === 1 ? '#2b745e' : '#8c1515'),
+  )
+  function plaza() {
+    // Pale coping, brick course, pool and spray at the mapped water boundary.
+    for (let i = 0; i < 32; i++) {
+      const a = (i * pi) / 16,
+        dx = Math.cos(a),
+        dz = Math.sin(a)
+      for (const [r, h, w, col] of [
+        [6.39, 0.24, 0.56, '#a86045'],
+        [6.44, 0.47, 0.62, '#ecd9b7'],
+      ]) {
+        box(col, 148 + dx * r, h, 250.25 + dz * r, w, 0.23, 1.31, 0, -a)
+      }
+    }
+    pole('#458d97', 148, 0.18, 250.25, 6.38, 0.36)
+    pole('#2e5045', 148, 1.46, 250.25, 0.49, 2.5)
+    box('#594032', 51, 5.18, 329, 0.89, 2.36, 18.12)
+    box('#594032', 71.8, 6.6, 251, 0.77, 2.2, 14.12)
+    const { block, column } = facade(177.5, 251.3, -pi / 2)
+    block('#324043', 0, 2.61, 0.28, 30.8, 5.22, 0.62)
+    for (let i = -6; i <= 6; i++) {
+      block('#191e25', i * 2.5, 2.61, 0.65, 0.14, 5.22, 0.27)
+      if (i % 2 === 0) column('#e5c7a0', i * 2.5, 2.56, 2, 0.3, 5.12)
+    }
+    block('#e3c393', 0, 6.25, 1.25, 31, 3.2, 2.66)
+    block('#ac4b2e', 0, 7.89, 1.11, 33, 0.41, 4.8)
+    for (let k = 0; k < 3; k++) block('#d0b799', 0, k * 0.15, 2.61, 30, 0.16, 4.8 - k * 0.84)
+    // Student tables on the lawn off the main bike line.
+    for (let j = 0; j < 3; j++) {
+      const z = 230.5 + j * 4.1,
+        cloth = j === 1 ? '#2b745e' : '#8c1515'
+      box(cloth, 136.3, 2.61, z, 3.1, 0.35, 3.91)
+      box(cloth, 135.5, 0.54, z, 1.05, 1.06, 3.29)
+      box('#f6eee3', 135.5, 1.09, z, 1.12, 0.09, 3.39)
+      for (const side of sides) {
+        pole('#d5d4cd', 135, 1.22, z + side * 1.81, 0.055, 2.45)
+        box('#ffcf5a', 135.46, 1.2, z + side, 0.48, 0.14, 0.45)
+      }
+    }
+    for (const [x, z] of [
+      [137, 269],
+      [153, 269],
+      [151, 232],
+      [171, 233],
+      [172, 270],
+    ]) {
+      pole('#725239', x, 3, z, 0.44, 6)
+      for (let i = 0; i < 9; i++) {
+        const a = 2.4 * i
+        part(
+          'round',
+          i % 2 ? '#557732' : '#789446',
+          x + Math.cos(a) * 2,
+          6.95 + Math.sin(i * 4),
+          z + Math.sin(a) * 2,
+          5.8,
+          5.24,
+          5.36,
+        )
+      }
+    }
+  }
+  hoover()
   const models = [
     [0, 0, quad],
-    [275, -89, hoover],
+    [148, 250, plaza],
+
     [203, 0, library],
     [217, -581, concert],
     [-179, -582, cantor],

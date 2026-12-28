@@ -16,11 +16,11 @@ const Campus = (() => {
         grid.get(k).push(obj)
       }
   }
-  function edge(x, y, u, v, r = 0) {
+  function edge(x, y, u, v, r = 0, lowRim = false) {
     const dx = u - x,
       dy = v - y,
       d = dx * dx + dy * dy
-    const e = { x, y, dx, dy, d, r }
+    const e = { x, y, dx, dy, d, r, lowRim }
     index(
       e,
       Math.min(x, u) - r - 3,
@@ -51,6 +51,17 @@ const Campus = (() => {
       const d = Math.sqrt(d2),
         nx = d ? dx / d : 1,
         ny = d ? dy / d : 0
+      // Let a tire skim the outer planter lip. Keep the planted center solid.
+      if (
+        e.lowRim &&
+        b.id === 0 &&
+        b.speed > 5 &&
+        d > e.r + 0.12 &&
+        Math.abs(b.vx * nx + b.vy * ny) < 0.6 * b.speed
+      ) {
+        b.rim = true
+        continue
+      }
       b.x += nx * (r + e.r - d)
       b.y += ny * (r + e.r - d)
       if (b.id === 0) {
@@ -176,7 +187,12 @@ const Campus = (() => {
       ring(f[1], edge)
     }
   }
-  roads.push(['Main Quad', 7, [-170, 0, 170, 0]], ['Main Quad', 7, [0, -39, 0, 32]])
+  roads.push(
+    ['Lasuen Mall', 7, [128.7, 296.3, 128, 331]],
+    ['White Plaza', 5, [129, 232, 149, 191]],
+    ['Main Quad', 7, [-170, 0, 170, 0]],
+    ['Main Quad', 7, [0, -39, 0, 32]],
+  )
   for (const road of roads) {
     const [name, w, a] = road
     road.push(extents(a))
@@ -199,9 +215,20 @@ const Campus = (() => {
         (y < -501 && y > -547 && Math.abs(x - 198) < 11))
     )
       return
+    if (type === 'cypress' && x > 130 && x < 138 && y > 207 && y < 220) return
+    if (type === 'oak' && x > 140 && x < 152 && y > 174 && y < 207) return
     props.push({ x, y, type })
-    if (r) edge(x, y, x, y, r)
+    if (r) edge(x, y, x, y, r, type === 'garden')
   }
+  for (const [x, y] of [
+    [137, 269],
+    [153, 269],
+    [151, 232],
+    [171, 233],
+    [172, 270],
+  ])
+    edge(x, y, x, y, 0.44)
+  edge(135.5, 229, 135.5, 240, 0.54)
   prop('fountain', 184, 0, 2.2)
   for (const [x, y] of fountains) prop('fountain', x, y, 2.2)
   for (const [x, y] of trees) {
@@ -253,6 +280,41 @@ const Campus = (() => {
       v = y + Math.cos(angle) * (w * 0.5 + 2.5) * side
     if (!blocked(u, v, 2.7)) prop(i % 5 === 0 ? 'lamp' : i % 4 === 0 ? 'cypress' : 'oak', u, v, 0.28)
   }
+  // Low stone thresholds. Collision and rendering consume exactly the same lines.
+  // Keep them separate from walls, water and other solid obstacles.
+  const curbs = [
+    [-6, -38, 6, -38],
+    [-13, -123, 13, -123],
+    [-89, -5, -89, 5],
+    [89, -5, 89, 5],
+    [84, 38, 96, 38],
+    [-96, 38, -84, 38],
+    [84, 58, 96, 58],
+    [-96, 58, -84, 58],
+    [116, 275, 177, 275],
+    [116, 228, 177, 228],
+    [132, 190, 156, 190],
+    [140, 139, 155, 139],
+    [80, 127, 80, 141],
+    [110, 113, 110, 126],
+    [152, -5, 152, 5],
+    [123, 236, 123, 263],
+    [158, 236, 158, 263],
+    [-12, -418, 12, -418],
+    [-12, -158, 12, -158],
+  ]
+  function crossesCurb(x, y, u, v) {
+    for (const [a, b, c, d] of curbs) {
+      const vertical = a === c
+      const start = vertical ? x - a : y - b,
+        end = vertical ? u - a : v - b
+      if (start < 0 === end < 0) continue
+      const t = start / (start - end)
+      const along = vertical ? y + (v - y) * t : x + (u - x) * t
+      if (along >= (vertical ? b : a) - 0.35 && along <= (vertical ? d : c) + 0.35) return true
+    }
+    return false
+  }
   function localLanes(x, y, r) {
     return lanes.filter(
       (l) =>
@@ -262,6 +324,18 @@ const Campus = (() => {
         Math.max(l.y, l.v) > y - r,
     )
   }
+  function district(x, y) {
+    if (Math.hypot(x - 275, y + 89) < 74) return 'Hoover Tower'
+    if (Math.abs(x) < 21 && y >= -11 && y < 38) return 'Memorial Church'
+    if (x > 113 && x < 165 && y > 202 && y < 293) return 'White Plaza'
+    if (x > 138 && x < 162 && y > 30 && y <= 202) return 'Lasuen Mall'
+    if (x > 78 && x < 139 && y > 112 && y < 132) return 'Escondido Mall'
+    if (x > 79 && x < 98 && y > 36 && y < 112) return 'Main Quad'
+    if (x > 168 && x < 188 && y > 235 && y < 269) return 'Bookstore'
+    if (y < -414 && Math.abs(x) < 26) return 'Palm Drive'
+    if (y < -132 && y >= -414 && Math.abs(x) < 79) return 'The Oval'
+    return nearest(x, y).name
+  }
   const landmarks = [
     ['Main Quad', 0, -21, 90],
     ['Memorial Church', -8, -9, 80],
@@ -269,8 +343,8 @@ const Campus = (() => {
     ['Palm Drive', 0, -855, 90],
     ['Hoover Tower', 217, -189, 49],
     ['Green Library', 163, -4, 6],
-    ['White Plaza', 122, 256, 0],
-    ['Tresidder Union', 88, 342, -90],
+    ['White Plaza', 118, 264, -32],
+    ['Tresidder Union', 87, 330, 180],
     ['Meyer Green', 296, 131, 180],
     ['Engineering Quad', -316, -17, 90],
     ['West Campus', -548, 312, -90],
@@ -294,6 +368,8 @@ const Campus = (() => {
   })
   function nearest(x, y) {
     if (Math.abs(x) < 20 && y < -420) return landmarks[3]
+    if (Math.abs(x) < 85 && Math.abs(y) < 38) return landmarks[0]
+    if (x >= 109 && x <= 179 && y >= 210 && y <= 295) return landmarks[6]
     let result = null,
       d = Infinity
     for (let l of landmarks) {
@@ -361,6 +437,23 @@ const Campus = (() => {
       }
     }
     c.setLineDash([])
+    // Paving, brick borders and inset lawns around the Claw and Lasuen Mall.
+    c.fillStyle = '#b7654e'
+    c.fillRect(115, 226, 63, 51)
+    c.fillStyle = '#dec8ad'
+    c.fillRect(116, 227, 61, 49)
+    for (const y of [227, 263]) {
+      c.fillStyle = '#ac5a44'
+      c.fillRect(132, y, 24, 13)
+      c.fillStyle = '#84aa5a'
+      c.fillRect(132.45, y + 0.45, 23.1, 12.1)
+    }
+    c.fillStyle = '#a3523a'
+    for (const i of [122, 135, 158, 166]) c.fillRect(i, 227, 0.24, 48)
+    c.fillStyle = '#4babb4'
+    c.beginPath()
+    c.arc(148, 250.25, 6.5, 0, Math.PI * 2)
+    c.fill()
     c.fillStyle = '#d5b899'
     c.fillRect(-98, -40, 196, 80)
     c.fillStyle = '#e3c9a8'
@@ -408,10 +501,13 @@ const Campus = (() => {
     edges,
     landmarks,
     nearest,
+    district,
     clearSpot,
     blocked,
     resolve,
     localLanes,
+    curbs,
+    crossesCurb,
     paint,
     near,
     ring,

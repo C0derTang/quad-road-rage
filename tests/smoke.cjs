@@ -113,11 +113,11 @@ async function check() {
     await page.evaluate(() => {
       game.people = []
       game.race = 24
-      while (game.gate < course.length) {
-        const gate = course[game.gate]
+      while (game.gate < game.track.gates.length) {
+        const gate = game.track.gates[game.gate]
         Object.assign(game.player, { x: gate.x, y: gate.y, vx: 0, vy: 0 })
         update(0.01)
-        if (gate === course[game.gate]) throw Error('gate did not advance')
+        if (gate === game.track.gates[game.gate]) throw Error('gate did not advance')
       }
     })
     await page.waitForSelector('#results', { state: 'visible' })
@@ -126,9 +126,95 @@ async function check() {
     assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.rush')) >= 24))
     await page.click('#again')
     assert.deepEqual(await page.evaluate(() => [game.mode, game.gate, game.race]), ['rush', 0, 0])
+    await page.keyboard.press('Escape')
+    await page.click('#home')
+    await page.click('#late')
+    await page.keyboard.press('Tab')
+    assert.equal(await page.isDisabled('#travel'), true)
+    await page.click('#closeMap')
+    // Ride the entire line with normal steering and no random traffic. No teleports.
+    const run = await page.evaluate(() => {
+      const g = game,
+        p = g.player
+      g.people = []
+      keys.add('ShiftLeft')
+      let hops = 0,
+        lean = 0,
+        peak = 0
+      for (let i = 0; i < 3000 && g.gate < g.track.gates.length; i++) {
+        const gate = g.track.gates[g.gate]
+        stickX = clamp(diff(Math.atan2(gate.y - p.y, gate.x - p.x), p.angle) * 5, -1, 1)
+        const flying = p.hop > 0
+        update(0.01)
+        if (!flying && p.hop) hops++
+        peak = Math.max(peak, p.fov)
+        lean = Math.max(lean, Math.abs(p.lean))
+      }
+      g.race = g.elapsed
+      return { hops, lean, peak, gate: g.gate }
+    })
+    assert.equal(run.gate, 13)
+    assert.ok(run.hops >= 5 && run.lean > 0.4 && run.peak > 7 && run.peak < 14)
+    await page.waitForSelector('#results', { state: 'visible' })
+    assert.equal(await page.evaluate(() => game.mode), 'late')
+    assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.class')) > 15))
+    assert.ok(await page.evaluate(() => Number(localStorage.getItem('quad.rush')) >= 24))
+    await page.click('#again')
+    const cues = await page.evaluate(() => {
+      const g = game,
+        p = g.player
+      g.people = []
+      Object.assign(p, { x: 0, y: 0, angle: 0, vx: 25, vy: 0, speed: 25 })
+      g.view = 0
+      const pans = []
+      const original = audio.createStereoPanner.bind(audio)
+      audio.createStereoPanner = () => {
+        const node = original()
+        pans.push(node)
+        return node
+      }
+      function cross(y) {
+        const b = {
+          ...spawn(false),
+          x: 23,
+          y,
+          angle: y < 0 ? Math.PI / 2 : -Math.PI / 2,
+          speed: 1.1,
+          cool: 0,
+          phone: true,
+        }
+        updateNPC(b, 0.01)
+        return b
+      }
+      const first = cross(-2)
+      soundCrossing(g)
+      const count = pans.length
+      cross(2)
+      soundCrossing(g)
+      const limited = pans.length === count
+      g.bell = 0
+      cross(2)
+      soundCrossing(g)
+      const second = pans.length
+      toggleSound()
+      g.bell = 0
+      const silent = cross(2)
+      soundCrossing(g)
+      const mutedOK = pans.length === second && silent.signal > 0.5
+      toggleSound()
+      delete audio.createStereoPanner
+      return [
+        first.signal > 0.5 && first.intent === first.angle,
+        limited,
+        mutedOK,
+        pans[0]?.pan.value < 0,
+        pans[count]?.pan.value > 0,
+      ]
+    })
+    assert.deepEqual(cues, [true, true, true, true, true])
     assert.deepEqual(errors, [])
     console.log(
-      'Passed tutorial, mute, 3D ride, scoring, pause, unlimited boost, skid, results, restart, local best, free ride, camera, map travel, church texture and Campus Rush',
+      'Passed tutorial, mute, 3D ride, scoring, pause, unlimited boost, skid, results, restart, local best, free ride, camera, map travel, church texture, both races, lean, FOV, curb hops and directional cues',
     )
   } finally {
     await browser.close()

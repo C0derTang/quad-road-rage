@@ -11,6 +11,7 @@ Ride through Stanford’s Main Quad, drift past Memorial Church and chase a high
 - **Start ride** gives you 75 seconds. Pedal through the first line of riders, then turn before you reach the church.
 - **Tutorial** lets you practice pedaling, steering, boosting, drifting and landing a combo. Each of the five lessons advances when you perform the move. You can skip straight to a round.
 - **Campus Rush** is a nine-gate time trial from Palm Drive around the Oval and into the Quad. The clock starts when you move. Follow the yellow arrow and the line on your minimap. Gold takes 26 seconds or less, silver takes 34 or less, and every other finish earns bronze. The game saves your fastest run locally. Fast travel is disabled during races.
+- **Late to Class** takes you past the club tables in White Plaza, up Lasuen Mall and through the narrow southeast entrance to the Quad. Clear 13 gates in 22 seconds for gold or 30 for silver. Your best time is saved separately from Campus Rush.
 - **Free ride** opens the full campus map. Pick one of 25 landmarks, search for a building or road, or drop your own pin. Ride as long as you like.
 
 ## Controls
@@ -32,9 +33,17 @@ Ride through Stanford’s Main Quad, drift past Memorial Church and chase a high
 
 On a touchscreen, push the left stick up to pedal, angle it to steer and use **Drift** and **Boost** with your other thumb. Tap the minimap to travel or pause to switch cameras.
 
+## Read the road
+
+- Gold chevrons trace the racing line. Orange chevrons point into a turn before the checkpoint. In Late to Class, start your left turn as you pass the fifth gate, then tap the handbrake to swing right toward the Quad.
+- A cyan arrow shows a nearby walker's or cyclist's path. Orange warns of an upcoming dodge. Headphones help you hear which side the bike bell or squeaking shoes are coming from. The arrows also work on mute.
+- The camera widens as you accelerate. The bike leans into a turn and lifts its front wheel automatically over low curbs. Skim the edge of a planter to keep your speed. Trees, fountains and walls are solid.
+
 ## Explore Stanford
 
-The playable area spans 3.2 × 3.04 km. Ride from the Quad to the Oval and Palm Drive, explore the medical and engineering districts, or head east to Stanford Stadium and Escondido Village. The minimap rotates with the bike. The full map keeps Palm Drive pointing up.
+The playable area spans 3.2 × 3.04 km. Ride from the Quad to the Oval and Palm Drive, explore the medical and engineering districts, or head east to Stanford Stadium and Escondido Village. The minimap rotates with the bike. The full map keeps Palm Drive pointing up. In Free ride the top label shows your current area. Look for the red dome of Hoover Tower above the roofs, follow painted directions on the pavement, or find the Claw in front of the Bookstore at White Plaza.
+
+![White Plaza with the Claw fountain, student tables and Stanford Bookstore](art/white-plaza.jpg)
 
 Drag the map to pan, zoom with the wheel or + and −, then pick a label or tap a location. **Ride here** moves you to nearby open ground and resets your current combo. Opening the map pauses the clock.
 
@@ -53,10 +62,12 @@ This is a stylized outdoor game. The street network and building footprints come
 
 The game uses a local [Three.js](https://threejs.org/) bundle for WebGL rendering, Canvas for map and HUD graphics, and Web Audio for synthesized effects. The [Three.js MIT license](vendor/three-LICENSE.txt) and [map data credits and conversion instructions](data/README.md) are included.
 
-The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It plays the tutorial, tests scoring and round transitions, and verifies sustained boost, immediate boost after drifting, the church texture, Campus Rush gates and records, free ride, camera switching, map search and travel.
+The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It plays the tutorial, tests scoring and round transitions, and verifies sustained boost, immediate boost after drifting, the church texture, both race records, free ride, camera switching, map search and travel. It also steers the Late to Class route, checks bike lean and curb hops, and verifies left and right audio cues and silent warnings.
 
 
 ## Campus photo references
+
+The White Plaza scene draws on [Robert Siegel’s Stanford fountain photographs](https://web.stanford.edu/~siegelr/stanford/stanfordfountains.html#claw), the [Bookstore’s location across from Old Union](https://maps.stanford.edu/ada/building-ada.cfm?FACIL_ID=02-010) and [student events in White Plaza](https://tresidder.stanford.edu/white-plaza). The club tables and signs are fictional.
 
 Memorial Church’s mosaic, windows and portals use [Carol M. Highsmith’s 2013 photograph of the north façade](https://www.loc.gov/item/2013634782/), from the Library of Congress, Prints and Photographs Division, Carol M. Highsmith Archive. The Library lists no known restrictions on publication. `art/memorial.js` contains the JPEG as a data URL for offline WebGL use. `landmarks.js` maps the facade onto the church model and adds the projecting stonework, steps and cross.
 

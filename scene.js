@@ -2,7 +2,7 @@
 const World = (() => {
   const T = THREE
   const scene = new T.Scene(),
-    cam = new T.PerspectiveCamera(58, 1, 0.08, 430)
+    cam = new T.PerspectiveCamera(58, 1, 0.08, 2650)
   const sun = new T.DirectionalLight(0xffedcf, 2.37)
   const light = new T.HemisphereLight(0xe5efff, 0xf8dac2, 1.68)
   const dummy = new T.Object3D(),
@@ -10,6 +10,7 @@ const World = (() => {
     up = new T.Vector3(0, 1, 0)
   const material = new T.MeshLambertMaterial({ flatShading: true })
   let landmarks, masonry, detail
+  const directions = []
   const shape = {
     frond: frond(),
     box: new T.BoxGeometry(),
@@ -34,7 +35,8 @@ const World = (() => {
   }
   // A single draw per primitive type for the whole crowd.
   class Batch {
-    constructor(moving) {
+    constructor(moving, shader = material) {
+      this.shader = shader
       this.moving = moving
       this.pools = {}
     }
@@ -45,7 +47,7 @@ const World = (() => {
       let m = this.pools[type]
       if (!m || m.count >= m.instanceMatrix.count) {
         const size = m ? m.count * 2 : 256
-        const next = new T.InstancedMesh(shape[type], material, size)
+        const next = new T.InstancedMesh(shape[type], this.shader, size)
         next.castShadow = next.receiveShadow = true
         next.frustumCulled = false
         next.count = 0
@@ -178,9 +180,56 @@ const World = (() => {
       new T.SphereGeometry(330, 32, 24),
       new T.MeshBasicMaterial({ map: gradient, side: T.DoubleSide, fog: false }),
     )
+    sky.renderOrder = -1
+    sky.material.depthWrite = false
     scene.add(sky)
+    // Paint arrows on the pavement. Hide reverse-facing directions and avoid
+    // mixing local directions with the gold racing line.
+    function arrow(x, y, a, text) {
+      const tex = canvasTex(512, 320, (c, w, h) => {
+        c.fillStyle = '#903429'
+        c.beginPath()
+        c.moveTo(169, 92)
+        c.lineTo(256, 9)
+        c.lineTo(343, 92)
+        c.lineTo(343, 141)
+        c.lineTo(256, 58)
+        c.lineTo(169, 141)
+        c.fill()
+        c.font = 'bold 87px Arial'
+        c.textAlign = 'center'
+        c.fillText(text, w / 2, 260, w - 14)
+      })
+      const mark = plane(tex, 8.6, 6.4, x, 0.027, y, -Math.PI / 2)
+      mark.rotation.order = 'YXZ'
+      mark.rotation.y = -Math.PI / 2 - a
+      directions.push({ mark, x, y, a })
+    }
+    const { PI } = Math
+    arrow(-68, 0, PI, 'WEST QUAD')
+    arrow(64, 0, 0, 'GREEN LIBRARY')
+    arrow(0, -68, PI / 2, 'MAIN QUAD')
+    arrow(0, -85, -PI / 2, 'OVAL')
+    arrow(89, 64, -PI / 2, 'MAIN QUAD')
+    arrow(128.6, 288, -PI / 2, 'WHITE PLAZA')
+    arrow(150, 163, PI / 2, 'WHITE PLAZA')
+    arrow(128.6, 269, PI / 2, 'TRESIDDER')
+    arrow(151, 82, -PI / 2, 'GREEN LIBRARY')
+    arrow(151, 53, PI / 2, 'LASUEN MALL')
+    arrow(109, 118.6, PI, 'QUAD')
     detail = groundDetail()
+    // Keep the tower in world space, with regular depth testing behind roofs.
+    // The short-range fog and streamed mesh radius still apply to the city blocks.
+    const skyline = new T.MeshLambertMaterial({ flatShading: true })
+    skyline.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <fog_fragment>',
+        'gl_FragColor.rgb=mix(gl_FragColor.rgb, fogColor, smoothstep(90.,1350.,vFogDepth)*.91);',
+      )
+    }
+    batch = new Batch(false, skyline)
     landmarks = createLandmarks({ scene, box, pole, part, beam, canvasTex, plane })
+    batch.end()
     masonry = [makeSurface('stone'), makeSurface('tile')]
     resize()
   }
@@ -364,28 +413,24 @@ const World = (() => {
     }
     const sand = ['#dfba8c', '#e6d3b1', '#edd0a2', '#dfaf8b', '#fae6ce']
     for (const [name, ht, outline, holes, ext, type] of Campus.buildings) {
-      if (!Campus.near(ext, x, z, 230)) continue
+      if (type === 'tower' || !Campus.near(ext, x, z, 230)) continue
       const n = Math.floor(Math.abs(outline[0] * 721))
       const h =
-        type === 'tower'
-          ? 56
-          : name === 'Bing Wing'
-            ? 22
-            : name === 'Bing Concert Hall'
-              ? 6.5
-              : name === 'Cantor Arts Center'
-                ? 12
-                : Math.min(ht || (name ? 9 + (n % 4) * 3 : 6 + (n % 3) * 2), 34)
+        name === 'Bing Wing'
+          ? 22
+          : name === 'Bing Concert Hall'
+            ? 6.5
+            : name === 'Cantor Arts Center'
+              ? 12
+              : Math.min(ht || (name ? 9 + (n % 4) * 3 : 6 + (n % 3) * 2), 34)
       const fill =
         type === 'stadium'
           ? '#cc5342'
-          : type === 'tower'
-            ? '#f4e2c0'
-            : name === 'Bing Concert Hall'
-              ? '#324956'
-              : type
-                ? '#e2bd89'
-                : sand[n % 5]
+          : name === 'Bing Concert Hall'
+            ? '#324956'
+            : type
+              ? '#e2bd89'
+              : sand[n % 5]
       const roof = type === 'stadium' ? '#f2e8d2' : ['#b85e42', '#b25239', '#c86a44'][n % 3]
       const loops = [outline, ...holes],
         points = []
@@ -429,14 +474,14 @@ const World = (() => {
           if (length < 2 || Math.hypot(mx - x, mz - z) > 155) return
           if (
             (type === 'church' && v === 37 && t === 37) ||
-            type === 'tower' ||
             name === 'Bing Concert Hall' ||
+            (name === 'Stanford Bookstore' && mx < 179) ||
             (name === 'Bing Wing' && mx < 204)
           )
             return
           box(roof, mx, h, mz, length + 0.35, 0.54, 0.7, 0, angle)
           box('#ffe8af', mx, h - 0.53, mz, length, 0.3, 0.38, 0, angle)
-          if (type === 'arcade' || type === 'church' || type === 'tower' || type === 'stadium') return
+          if (type === 'arcade' || type === 'church' || type === 'stadium') return
           if (length > 12 && Math.hypot(mx - x, mz - z) < 115) {
             box('#85492e', mx, 1.55, mz, 3.42, 3.14, 0.32, 0, angle)
             box('#334054', mx, 1.44, mz, 2.94, 2.88, 0.36, 0, angle)
@@ -489,6 +534,11 @@ const World = (() => {
       wood = '#ac6235',
       dark = '#42344a'
     landmarks(x, z)
+    for (const [a, b, c, d] of Campus.curbs) {
+      if (Math.hypot(a - x, b - z) > 180) continue
+      box('#ba9471', (a + c) / 2, 0.046, (b + d) / 2, c - a + 0.28, 0.092, d - b + 0.28)
+      box('#f7e3bd', (a + c) / 2, 0.099, (b + d) / 2, c - a + 0.19, 0.021, d - b + 0.19)
+    }
     if (Math.hypot(x - 582, z + 965) < 230) {
       for (let j = 0; j < 64; j++) {
         if (j % 16 < 2) continue
@@ -660,13 +710,20 @@ const World = (() => {
       phase = step * 1.4
     const fall = air > 0 ? Math.sin(Math.PI * air) * 4 : 0
     const h = ride ? 1.23 : 1.04 + Math.abs(Math.sin(phase)) * 0.05
-    const lean = air > 0 ? air * 7 * b.spin : b.dive > 0 ? Math.sin(b.dive * 7) * b.spin : -(b.lean || 0)
-    frame.position.set(x, fall + 1, y)
-    frame.rotation.set(air > 0 ? air * 5 : 0, Math.PI / 2 - angle, lean, 'YXZ')
+    const lean = air > 0 ? air * 7 * b.spin : b.dive > 0 ? Math.sin(b.dive * 7) * b.spin : b.lean || 0
+    const hop = b.hop ? 1 - b.hop / 0.34 : 0
+    const lift = 0.38 * Math.sin(hop * Math.PI)
+    const pitch = air > 0 ? air * 5 : (b.pitch || 0) - 0.18 * Math.sin(hop * 2 * Math.PI)
+    frame.rotation.set(pitch, Math.PI / 2 - angle, lean, 'YXZ')
+    if (ride) {
+      // Lean around the tire contact line, not the rider's waist.
+      frame.position.set(x, lift + Math.abs(Math.sin(pitch)) * 0.68, y)
+    } else {
+      frame.position.set(x, fall + 1, y)
+      frame.position.add(V.set(0, -1, 0).applyQuaternion(frame.quaternion))
+    }
     frame.updateMatrix()
-    frame.position.add(V.set(0, -1, 0).applyQuaternion(frame.quaternion))
-    frame.updateMatrix()
-    const a = ride ? 0.2 : 0
+    const a = ride ? 0.2 + (b.boosting ? 0.11 : 0) + (b.squash || 0) * 0.15 : 0
     if (ride) {
       for (const s of [-1, 1]) {
         const z = s * 0.68
@@ -743,11 +800,46 @@ const World = (() => {
       model('box', white, s * 0.21, footY, footZ + 0.057, 0.21, 0.185, 0.36)
       model('box', ink, s * 0.21, footY - 0.088, footZ + 0.05, 0.22, 0.044, 0.38)
       const hand = ride ? 0.46 : b.phone ? 0.37 : -dz * 0.34
-      const handY = ride ? 1.23 : b.phone ? 1.39 : 0.88
+      const handY = ride ? 1.23 : b.wait > 0 && s === 1 ? 1.97 : b.phone ? 1.39 : 0.88
       limb(shirt, s * 0.26, h + 0.42, 0.05, s * 0.43, h + 0.14, 0.1, 0.246)
       limb(shirt, s * 0.43, h + 0.14, 0.1, s * 0.36, handY, hand, 0.184)
       model('round', skin, s * 0.36, handY, hand, 0.19, 0.19, 0.2)
       if (!ride && b.phone && s === 1) model('box', ink, 0.33, 1.49, 0.4, 0.19, 0.32, 0.056, 0.35)
+    }
+  }
+  // Ground markings stay in world space and foreshorten with the road.
+  function chevron(x, z, a, size, col, height = 0.04) {
+    const u = Math.cos(a) * size,
+      v = Math.sin(a) * size
+    for (const s of [-1, 1]) {
+      const X = x - u * 0.83 - s * v * 0.88,
+        Z = z - v * 0.83 + s * u * 0.88
+      const yaw = -Math.atan2(z - Z, x - X)
+      const l = Math.hypot(x - X, z - Z)
+      box('#352539', (X + x) / 2, height, (Z + z) / 2, l + 0.14, 0.018, size * 0.49, 0, yaw)
+      box(col, (X + x) / 2, height + 0.018, (Z + z) / 2, l, 0.015, size * 0.32, 0, yaw)
+    }
+  }
+  function racingLine(g) {
+    const gates = g.track.gates
+    for (let i = g.gate; i < Math.min(gates.length, g.gate + 2); i++) {
+      const next = gates[i],
+        prev = gates[i - 1] || g.track
+      const dx = next.x - prev.x,
+        dz = next.y - prev.y,
+        len = Math.hypot(dx, dz)
+      const exit = gates[i + 1]
+      const turn = exit ? diff(exit.angle, next.angle) : 0
+      const spacing = Math.abs(turn) > 0.3 ? 5 : 9
+      // Rotate into the exit over the last bike lengths, before the gate changes.
+      for (let d = 4; d < len; d += spacing) {
+        const x = next.x - (d * dx) / len,
+          z = next.y - (d * dz) / len
+        if (Math.hypot(g.player.x - x, g.player.y - z) > 82) continue
+        const arc = clamp(1 - d / 23, 0, 1)
+        const a = next.angle + arc * turn
+        chevron(x, z, a, 1.37, arc && Math.abs(turn) > 0.3 ? '#ff8d1f' : '#ffdd2c')
+      }
     }
   }
   function render(g) {
@@ -762,6 +854,8 @@ const World = (() => {
       scenery(x, z)
     }
     ground(x, z)
+    for (const q of directions)
+      q.mark.visible = !g.track && Math.cos(g.view - q.a) > 0.26 && Math.hypot(x - q.x, z - q.y) < 110
     let dist = cam.aspect < 0.95 ? 8.9 : 7.55
     for (let d = 0.5; d <= dist; d += 0.33) {
       if (Campus.blocked(x - cos * d, z - sin * d, 0.32, true)) {
@@ -773,10 +867,14 @@ const World = (() => {
     const shake = g.shake * 0.013
     cam.position.set(
       x - cos * g.camDist + rand(-shake, shake),
-      3.95 + Math.max(0, 3.8 - g.camDist) * 0.72 + rand(-shake, shake),
+      3.95 +
+        0.022 * p.speed -
+        0.13 * p.squash +
+        Math.max(0, 3.8 - g.camDist) * 0.72 +
+        rand(-shake, shake),
       z - sin * g.camDist + rand(-shake, shake),
     )
-    cam.fov = (cam.aspect < 0.95 ? 72 : 64) + Math.max(0, p.speed - 17) * 0.48
+    cam.fov = (cam.aspect < 0.95 ? 72 : 64) + p.fov * (g.high ? 0.45 : 1)
     cam.updateProjectionMatrix()
     // Raise the sightline for distant landmarks without hiding the road at speed.
     const distance = Math.hypot(275 - x, -89 - z)
@@ -787,22 +885,23 @@ const World = (() => {
       clamp((distance - 54) / 35, 0, 1)
     cam.lookAt(
       x + cos * (g.camDist * 0.62),
-      Math.min(3.22 + lift * 3.1, g.camDist * 0.64),
+      Math.min(3.22 + lift * 3.1 * clamp(1 - p.speed / 18, 0, 1), g.camDist * 0.64),
       z + sin * (g.camDist * 0.62),
     )
     if (g.high) {
       cam.position.set(x - cos * g.camDist, 20, z - sin * g.camDist)
       cam.lookAt(x + cos * 3, 0, z + sin * 3)
     }
-    cam.rotateZ((p.lean || 0) * 0.055)
+    cam.rotateZ(g.high ? 0 : -p.lean * 0.07)
     sky.position.copy(cam.position)
     sun.target.position.set(x + cos * 10, 0, z + sin * 10)
     sun.position.copy(sun.target.position).add(V.set(-49, 62, -36))
     batch = dynamic
     batch.begin()
-    if (g.mode === 'rush') {
-      for (let i = g.gate; i < Math.min(g.gate + 2, course.length); i++) {
-        const { x, y, angle, radius } = course[i],
+    if (g.track) {
+      racingLine(g)
+      for (let i = g.gate; i < Math.min(g.gate + 2, g.track.gates.length); i++) {
+        const { x, y, angle, radius } = g.track.gates[i],
           c = Math.sin(angle),
           s = -Math.cos(angle)
         const col = i === g.gate ? '#ffdd12' : '#f8f4da'
@@ -846,12 +945,49 @@ const World = (() => {
           }
       }
     }
+    if (Math.hypot(x - 148, z - 250) < 80) {
+      for (let i = 0; i < 116; i++) {
+        const a = i * 2.4,
+          t = (i * 0.17 + g.elapsed * 0.97) % 1,
+          r = 0.81 + 3.54 * t
+        ball(
+          i % 3 ? '#c8eeef' : '#88dbe6',
+          148 + r * Math.cos(a),
+          0.4 + (1 - t) * (3.85 + (i % 3) * 0.69 + 5.2 * t),
+          250.25 + r * Math.sin(a),
+          0.064,
+          0.19,
+          0.064,
+        )
+      }
+    }
     actor(p, true)
     for (const b of g.people) {
       const dx = b.x - x,
         dz = b.y - z,
         d2 = dx * dx + dz * dz
       if (d2 > 86 * 86 || dx * cos + dz * sin < -8) continue
+      if (b.signal > 0 && b.air <= 0) {
+        const u = Math.cos(b.intent),
+          v = Math.sin(b.intent)
+        const col = b.wait > 0 ? '#ff7628' : '#5deeff'
+        const reach = b.bike ? 3.5 : 2.45
+        const a = Math.min(1, b.signal * 5)
+        const length = reach * a
+        box(
+          '#32273d',
+          b.x + u * length * 0.5,
+          0.072,
+          b.y + v * length * 0.5,
+          length,
+          0.018,
+          0.39,
+          0,
+          -b.intent,
+        )
+        box(col, b.x + u * length * 0.5, 0.09, b.y + v * length * 0.5, length, 0.018, 0.24, 0, -b.intent)
+        chevron(b.x + u * length, b.y + v * length, b.intent, 0.94 * a, col, 0.11)
+      }
       actor(b, d2 < 28 * 28)
     }
     for (const m of g.marks) {

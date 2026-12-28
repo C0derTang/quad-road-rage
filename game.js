@@ -19,7 +19,6 @@ let state = 'title',
   master,
   muted = false,
   best = 0,
-  fastest = 0,
   game
 let W,
   H,
@@ -28,7 +27,6 @@ let W,
   stickY = 0
 try {
   best = Number(localStorage.getItem('quad.best')) || 0
-  fastest = Number(localStorage.getItem('quad.rush')) || 0
   muted = localStorage.getItem('quad.muted') === 'true'
 } catch {}
 $('record').textContent = digits(best)
@@ -45,7 +43,7 @@ function unlock() {
   }
   if (audio.state === 'suspended') audio.resume()
 }
-function tone(from, to, duration, vol, type = 'sine', delay = 0) {
+function tone(from, to, duration, vol, type = 'sine', delay = 0, pan = 0) {
   if (muted || !audio) return
   const t = audio.currentTime + delay,
     osc = audio.createOscillator(),
@@ -57,14 +55,19 @@ function tone(from, to, duration, vol, type = 'sine', delay = 0) {
   gain.gain.exponentialRampToValueAtTime(vol, t + 0.006)
   gain.gain.exponentialRampToValueAtTime(0.001, t + duration)
   osc.connect(gain)
-  gain.connect(master)
+  if (pan && audio.createStereoPanner) {
+    const stereo = audio.createStereoPanner()
+    stereo.pan.value = pan
+    gain.connect(stereo)
+    stereo.connect(master)
+  } else gain.connect(master)
   osc.start(t)
   osc.stop(t + duration)
 }
-function bell() {
-  tone(1410, 1370, 0.28, 0.15)
-  tone(2050, 1990, 0.18, 0.06)
-  tone(1610, 1550, 0.23, 0.1, 'sine', 0.1)
+function bell(pan = 0, vol = 1) {
+  tone(1410, 1370, 0.28, 0.15 * vol, 'sine', 0, pan)
+  tone(2050, 1990, 0.18, 0.06 * vol, 'sine', 0, pan)
+  tone(1610, 1550, 0.23, 0.1 * vol, 'sine', 0.1, pan)
 }
 function bonk() {
   tone(190, 46, 0.17, 0.6, 'triangle')
@@ -110,9 +113,21 @@ function changeState(next) {
   $('pad').firstElementChild.style.transform = ''
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
 }
-// The clock starts on movement. Gates are ordered and the timer stops at the last one.
-const startLine = { x: 0, y: -625, angle: Math.PI / 2 }
-const course = [
+// The clock starts on movement. Both courses share gate and medal rules.
+function track(key, gold, silver, points) {
+  const [[x, y], ...rest] = points
+  const gates = rest.map(([x, y, radius = 8], i) => {
+    const [u, v] = points[i]
+    return { x, y, angle: Math.atan2(y - v, x - u), radius }
+  })
+  const route = { key, gold, silver, gates, x, y, angle: gates[0].angle, best: 0 }
+  try {
+    route.best = Number(localStorage.getItem(key)) || 0
+  } catch {}
+  return route
+}
+const rush = track('quad.rush', 26, 34, [
+  [0, -625],
   [0, -545],
   [0, -433],
   [43, -367],
@@ -120,15 +135,28 @@ const course = [
   [37, -232],
   [2, -173],
   [0, -113],
-  [0, -49],
+  [0, -49, 5],
   [0, 16],
-].map(([x, y], i, points) => {
-  const [u, v] = points[i - 1] || [startLine.x, startLine.y]
-  return { x, y, angle: Math.atan2(y - v, x - u), radius: i === 7 ? 5 : 8 }
-})
+])
+const late = track('quad.class', 22, 30, [
+  [128, 321],
+  [130, 277, 6],
+  [129, 232, 6],
+  [149, 191, 6],
+  [150, 151, 5],
+  [141, 122, 6],
+  [94, 118, 7],
+  [90, 87, 7],
+  [90, 51, 5],
+  [86, 32, 3.5],
+  [82, 8, 6],
+  [49, 0],
+  [0, 0],
+  [-58, 0],
+])
 const raceTime = (seconds) => seconds.toFixed(2) + 's'
 function checkpoint(g) {
-  const gate = course[g.gate]
+  const gate = g.track.gates[g.gate]
   if (!gate || Math.hypot(gate.x - g.player.x, gate.y - g.player.y) > gate.radius) return
   g.gate++
   const pitch = 410 + g.gate * 54
@@ -148,14 +176,14 @@ function checkpoint(g) {
   }
 }
 function raceGuide(g) {
-  const gate = course[g.gate]
+  const gate = g.track.gates[g.gate]
   if (!gate) return
   const dx = gate.x - g.player.x,
     dy = gate.y - g.player.y
   const angle = diff(Math.atan2(dy, dx), g.view)
   const y = Math.max(83, H * 0.153)
   const text =
-    'GATE ' + (g.gate + 1) + '/' + course.length + '   ' + Math.ceil(Math.hypot(dx, dy)) + ' M'
+    'GATE ' + (g.gate + 1) + '/' + g.track.gates.length + '   ' + Math.ceil(Math.hypot(dx, dy)) + ' M'
   label(text, W / 2 + 12, y, 16, gold)
   ctx.save()
   ctx.translate(W / 2 - 86, y)
@@ -183,7 +211,9 @@ function raceGuide(g) {
       'white',
     )
     label(
-      fastest ? 'BEST  ' + raceTime(fastest) : 'GOLD  26s    SILVER  34s',
+      g.track.best
+        ? 'BEST  ' + raceTime(g.track.best)
+        : 'GOLD  ' + g.track.gold + 's    SILVER  ' + g.track.silver + 's',
       W / 2,
       hintY + 30,
       14,
@@ -198,9 +228,10 @@ function start(mode = 'round', place = Campus.landmarks[0]) {
     return
   }
   World.init()
-  document.body.dataset.mode = mode
+  document.body.dataset.mode = mode === 'late' ? 'rush' : mode
   game = {
     mode,
+    track: mode === 'rush' ? rush : mode === 'late' ? late : null,
     gate: 0,
     started: false,
     race: 0,
@@ -228,7 +259,7 @@ function start(mode = 'round', place = Campus.landmarks[0]) {
   }
   changeState('play')
   if (mode === 'tutorial') lesson(0)
-  else if (mode === 'rush') relocate(startLine.x, startLine.y, startLine.angle)
+  else if (game.track) relocate(game.track.x, game.track.y, game.track.angle)
   else relocate(place.x, place.y, place.angle)
   hud()
   render()
@@ -250,8 +281,17 @@ function relocate(x, y, angle) {
     speed: 0,
     air: 0,
     lean: 0,
+    steer: 0,
+    rollRate: 0,
+    pitch: 0,
+    kick: 0,
+    fov: 0,
+    hop: 0,
+    squash: 0,
   }
   g.people = []
+  g.bell = 0
+  g.cue = null
   g.view = angle
   g.camDist = 0
   g.combo = g.chain = g.freeze = g.shake = 0
@@ -260,6 +300,24 @@ function relocate(x, y, angle) {
   refreshLanes()
   if (g.mode === 'tutorial') return
   for (let i = 0; i < 72; i++) g.people.push(spawn(i % 4 === 0))
+  // Cross-traffic between the club tables and Old Union. Set it in motion
+  // before the rider arrives, with enough space for a clean line between pairs.
+  if (Math.hypot(x - 128, y - 253) < 84) {
+    const walkers = g.people.filter((b) => !b.bike)
+    for (let i = 0; i < 6; i++) {
+      const X = i % 2 ? 134 : 122,
+        Y = 241 + i * 5
+      if (Math.hypot(X - x, Y - y) < 9 || !Campus.valid(X, Y, 1)) continue
+      Object.assign(walkers[i], {
+        x: X,
+        y: Y,
+        angle: i % 2 ? Math.PI : 0,
+        turn: 7,
+        speed: 1.2 + i * 0.12,
+        phone: i % 3 === 0,
+      })
+    }
+  }
   if (Math.abs(x) < 2 && y === -21) {
     for (let i = 0; i < 4; i++) {
       const b = g.people[i]
@@ -359,10 +417,13 @@ function coach(dt) {
 }
 function pause() {
   if (state !== 'play') return
-  $('goal').textContent =
-    game.mode === 'rush'
-      ? 'Ride through all nine gold gates. Beat 26 seconds for gold!'
-      : 'Chain hits within 3 seconds. Drift hits earn 50% more!'
+  $('goal').textContent = game.track
+    ? 'Follow the arrows through ' +
+      game.track.gates.length +
+      ' gates. Beat ' +
+      game.track.gold +
+      ' seconds for gold!'
+    : 'Chain hits within 3 seconds. Drift hits earn 50% more!'
   $('heading').textContent = 'Paused'
   $('again').textContent = 'Resume'
   changeState('paused')
@@ -374,8 +435,8 @@ function resume() {
 }
 function finish() {
   const g = game,
-    rush = g.mode === 'rush',
-    record = !rush && g.score > best
+    race = g.track,
+    record = !race && g.score > best
   if (record) {
     best = g.score
     try {
@@ -386,16 +447,17 @@ function finish() {
   $('heading').textContent = "Time's up!"
   $('verdict').textContent = record ? 'New best!' : 'Score'
   $('total').textContent = digits(g.score)
-  if (rush) {
-    const pb = !fastest || g.race < fastest
+  if (race) {
+    const pb = !race.best || g.race < race.best
     if (pb) {
-      fastest = g.race
+      race.best = g.race
       try {
-        localStorage.setItem('quad.rush', fastest)
+        localStorage.setItem(race.key, race.best)
       } catch {}
     }
-    $('heading').textContent = g.race <= 26 ? 'Gold!' : g.race <= 34 ? 'Silver!' : 'Bronze!'
-    $('verdict').textContent = pb ? 'New best!' : 'Best  ' + raceTime(fastest)
+    $('heading').textContent =
+      g.race <= race.gold ? 'Gold!' : g.race <= race.silver ? 'Silver!' : 'Bronze!'
+    $('verdict').textContent = pb ? 'New best!' : 'Best  ' + raceTime(race.best)
     $('total').textContent = raceTime(g.race)
   }
   $('endHits').textContent = g.hits
@@ -408,7 +470,10 @@ function finish() {
 function spawn(bike, angry = false, far = false) {
   const g = game,
     p = g.player
-  let x, y, angle
+  let x,
+    y,
+    angle,
+    accepted = false
   for (let i = 0; i < 40; i++) {
     const l = pick(g.lanes),
       k = Math.random()
@@ -424,9 +489,12 @@ function spawn(bike, angry = false, far = false) {
     const dist = Math.hypot(x - p.x, y - p.y)
     if (dist < (angry ? 22 : far ? 47 : 9) || dist > (angry ? 60 : 98) || !Campus.valid(x, y, 0.6))
       continue
-    if (!g.people.some((b) => (x - b.x) ** 2 + (y - b.y) ** 2 < 4)) break
+    if (!g.people.some((b) => (x - b.x) ** 2 + (y - b.y) ** 2 < 4)) {
+      accepted = true
+      break
+    }
   }
-  if (!Campus.valid(x, y, 0.5) || Math.hypot(x - p.x, y - p.y) > 125) {
+  if (!accepted) {
     const a = rand(0, TAU)
     ;[x, y] = Campus.clearSpot(p.x + Math.cos(a) * 48, p.y + Math.sin(a) * 48)
   }
@@ -448,11 +516,14 @@ function spawn(bike, angry = false, far = false) {
     dive: 0,
     scared: 0,
     close: false,
+    signal: 0,
+    wait: 0,
+    intent: angle,
     turn: rand(1, 5),
   }
 }
-// The chase camera follows heading with a small lag. On a drift, heading
-// changes more quickly than momentum, letting the back wheel slide out.
+// Input, traction and the rider's response run on the same small physics steps.
+// Heading can outrun momentum during a skid. Lean follows the actual side force.
 function drive(dt) {
   const g = game,
     p = g.player
@@ -469,29 +540,55 @@ function drive(dt) {
   const brake = keys.has('Space'),
     held = keys.has('ShiftLeft') || keys.has('ShiftRight')
   const boost = held && !brake && p.stun <= 0
-  if (boost && !p.boosting) tone(90, 540, 0.44, 0.23, 'sawtooth')
+  if (boost && !p.boosting) {
+    tone(90, 540, 0.44, 0.23, 'sawtooth')
+    // A brief lens impulse on acceleration, never an additive stack on key repeat.
+    p.kick = Math.max(p.kick, 5.8 - 2.2 * Math.min(1, p.speed / 30))
+  }
   Object.assign(p, { pedaling: pedal > 0.15, braking: brake, turn, boosting: boost })
   p.stun -= dt
-  p.angle += turn * dt * (brake ? 3.45 : boost ? 1.64 : 2.26)
-  p.lean = approach(
-    p.lean,
-    turn * Math.min(1, p.speed / 8) * (brake ? 0.5 : 0.31),
-    1 - Math.exp(-11 * dt),
-  )
-  g.view += diff(p.angle, g.view) * (1 - Math.exp(-10 * dt))
+  const ease = (rate) => 1 - Math.exp(-rate * dt)
+  p.steer = approach(p.steer, turn, ease(turn ? 20 : 29))
+  const yaw = p.steer * (brake ? 3.52 : 2.56 - 0.72 * clamp(p.speed / 30, 0, 1))
+  p.angle += dt * yaw
   const u = Math.cos(p.angle),
     v = Math.sin(p.angle)
   const target = boost ? 30 : pedal * (pedal < 0 ? 6 : brake ? 5 : 16.8)
-  const grip = p.stun > 0 ? 0.9 : brake ? 1.68 : pedal || boost ? 5 : 2.4
-  const k = 1 - Math.exp(-grip * dt)
-  p.vx = approach(p.vx, target * u, k)
-  p.vy = approach(p.vy, target * v, k)
+  const grip = p.stun > 0 ? 0.9 : brake ? 1.7 : pedal || boost ? 6.35 : 2.4
+  const oldX = p.x,
+    oldY = p.y,
+    oldSpeed = p.speed
+  p.vx = approach(p.vx, target * u, ease(grip))
+  p.vy = approach(p.vy, target * v, ease(grip))
   p.x += p.vx * dt
   p.y += p.vy * dt
+  p.rim = false
   Campus.resolve(p, 0.81)
   p.speed = Math.hypot(p.vx, p.vy)
   p.step += p.speed * dt * 0.7
-  const skid = (brake && p.speed > 2.8) || Math.abs(p.vx * v - p.vy * u) > 7
+  const slip = p.vy * u - p.vx * v
+  const desired = clamp(Math.atan((yaw * p.speed) / 43) * 0.57 - slip * 0.012, -0.66, 0.66)
+  p.rollRate += (200 * (desired - p.lean) - 23 * p.rollRate) * dt
+  p.lean += p.rollRate * dt
+  p.pitch = approach(p.pitch, clamp(((oldSpeed - p.speed) / dt) * 0.0016, -0.095, 0.095), ease(12))
+  p.fov = approach(p.fov, clamp((p.speed - 8) / 22, 0, 1) * 7.8 + p.kick, ease(boost ? 17 : 6))
+  p.kick *= Math.exp(-4.6 * dt)
+  g.view += diff(p.angle + yaw * 0.052, g.view) * ease(brake ? 8 : 12)
+
+  // The front wheel lifts first. A second seam can't bounce the bike again mid-hop.
+  if (p.speed > 4 && !p.hop && (p.rim || Campus.crossesCurb(oldX, oldY, p.x, p.y))) {
+    p.hop = 0.34
+    tone(154, 82, 0.1, 0.075, 'triangle')
+  }
+  if (p.hop > 0) {
+    p.hop = Math.max(0, p.hop - dt)
+    if (!p.hop) {
+      p.squash = 1
+      tone(92, 48, 0.13, 0.13, 'triangle')
+    }
+  }
+  p.squash *= Math.exp(-16 * dt)
+  const skid = !p.hop && ((brake && p.speed > 2.8) || Math.abs(slip) > 7)
   g.skid -= dt
   const bx = p.x - u * 0.68,
     by = p.y - v * 0.68
@@ -552,6 +649,61 @@ function hit(b, dx, dy) {
   else if (g.combo % 3 === 0 || g.combo === 1)
     effect(b.x, b.y, 'word', 0, 0, 0.48, pick(['BONK!', 'POW!', 'WHAM!']))
 }
+// Predict closest approach from relative velocity. Announce one committed
+// direction, including walkers who keep reading their phones and don't yield.
+function predictCrossing(b, dx, dy, d) {
+  const g = game,
+    p = g.player
+  if (g.mode === 'tutorial' || b.cool > 0 || p.speed < 5 || d > 39 || d < 2) return
+  const vx = p.vx - Math.cos(b.angle) * b.speed,
+    vy = p.vy - Math.sin(b.angle) * b.speed
+  const eta = -(dx * vx + dy * vy) / Math.max(1, vx * vx + vy * vy)
+  const miss = Math.hypot(dx + vx * eta, dy + vy * eta)
+  if (eta <= 0.06 || eta > 1.06 || miss > 2.95) return
+  if (Math.cos(g.view) * dx + Math.sin(g.view) * dy >= 0) return
+  // Don't warn through a wall.
+  for (let t = 2; t < d - 1; t += 2)
+    if (Campus.blocked(b.x + (dx * t) / d, b.y + (dy * t) / d, 1.03, true)) return
+  const cross = (p.vy * dx - p.vx * dy) / p.speed
+  const direction = Math.sign(cross) || b.spin
+  const away = Math.atan2(p.vy, p.vx) + direction * 1.36
+  const canDodge =
+    eta > 0.58 && !b.phone && Math.abs(cross) < 2.8 && Math.random() < (b.bike ? 0.65 : 0.48)
+  const distance = b.bike ? 4 : 2.4
+  const dodge =
+    canDodge &&
+    [0.5, 1].every(
+      (f) =>
+        !Campus.blocked(b.x + Math.cos(away) * distance * f, b.y + Math.sin(away) * distance * f, 0.6),
+    )
+  b.intent = dodge ? away : b.angle
+  b.signal = eta + 0.14
+  b.wait = dodge ? clamp(eta - 0.46, 0.3, 0.55) : 0
+  b.cool = 2.4
+  b.turn = Math.max(b.turn, eta + 0.62)
+  const urgency = eta + miss * 0.12
+  if (g.bell <= 0 && (!g.cue || urgency < g.cue.urgency)) {
+    const side = dx * Math.sin(g.view) - dy * Math.cos(g.view)
+    g.cue = {
+      urgency,
+      bike: b.bike,
+      pan: clamp(side / 4, -0.95, 0.95),
+      vol: clamp(1.22 - d / 50, 0.48, 1),
+    }
+  }
+}
+function soundCrossing(g) {
+  if (!g.cue) return
+  const { bike, pan, vol } = g.cue
+  if (bike) bell(pan, vol)
+  else {
+    // Two short rubber-sole squeaks, distinct from the bell and impact.
+    tone(560, 905, 0.13, 0.15 * vol, 'triangle', 0, pan)
+    tone(810, 490, 0.13, 0.12 * vol, 'triangle', 0.09, pan)
+  }
+  g.bell = 0.39
+  g.cue = null
+}
 function updateNPC(b, dt) {
   const g = game,
     p = g.player
@@ -571,6 +723,7 @@ function updateNPC(b, dt) {
   b.turn -= dt
   b.scared -= dt
   b.dive -= dt
+  b.signal = Math.max(0, b.signal - dt)
   let speed = b.speed
   if (b.angry && g.level === 0 && d > 17) {
     b.angry = false
@@ -581,33 +734,29 @@ function updateNPC(b, dt) {
     const a = Math.atan2(y + p.vy * 0.18, x + p.vx * 0.18)
     b.angle += clamp(diff(a, b.angle), -dt * 4.8, dt * 4.8)
     speed = 9 + g.level * 1.05
+  } else if (b.wait > 0) {
+    b.wait = Math.max(0, b.wait - dt)
+    speed = b.speed * 0.38
+    if (!b.wait) {
+      b.route = b.angle
+      b.angle = b.intent
+      b.scared = Math.max(b.signal, b.bike ? 0.57 : 0.43)
+      if (!b.bike) b.dive = 0.43
+    }
   } else if (b.scared > 0) {
     speed = b.bike ? 8.6 : b.dive > 0 ? 5.8 : 3.5
   } else {
     if (b.route != null) {
-      b.angle = b.route
-      b.route = null
+      const delta = diff(b.route, b.angle)
+      b.angle += clamp(delta, -dt * 5, dt * 5)
+      if (Math.abs(delta) < 0.06) b.route = null
     }
-    if (b.turn <= 0) {
+    predictCrossing(b, x, y, d)
+    if (b.turn <= 0 && d > 22) {
       const lane = g.lanes.find((l) => Math.abs(l.x - b.x) < 1.2 && Math.abs(l.y - b.y) < 1.2)
       if (lane) {
         b.angle = lane.angle
         b.turn = rand(2, 7)
-      }
-    }
-    if (b.cool <= 0 && d < (b.bike ? 8 : 5.2) && toward < -4) {
-      b.cool = 2.6
-      if (b.bike && g.bell <= 0) {
-        bell()
-        g.bell = 1.2
-      }
-      if (!b.phone && Math.random() < (b.bike ? 0.67 : 0.48)) {
-        const side = Math.sign(p.vy * x - p.vx * y) || b.spin
-        b.route = b.angle
-        b.angle = Math.atan2(p.vy, p.vx) + side * 1.35
-        b.scared = b.bike ? 0.6 : 0.43
-        if (!b.bike) b.dive = 0.43
-        effect(b.x, b.y, 'alarm', 0, 0, 0.45, '!')
       }
     }
   }
@@ -616,6 +765,8 @@ function updateNPC(b, dt) {
   b.step += dt * speed * (b.bike ? 0.76 : 2.85)
   if (Campus.resolve(b, 0.44)) {
     b.angle += b.angry ? b.spin * 0.93 : Math.PI
+    b.signal = b.wait = 0
+    b.route = null
     b.turn = 1.6
   }
   const radius = b.bike ? 1.52 : 1.28
@@ -637,6 +788,7 @@ function updateNPC(b, dt) {
       return
     }
     b.close = false
+    b.wait = b.signal = 0
     b.route ??= b.angle
     b.angle = Math.atan2(-y, -x)
     b.scared = 0.45
@@ -668,7 +820,7 @@ function update(dt) {
     return
   }
   drive(dt)
-  if (g.mode === 'rush') {
+  if (g.track) {
     if (g.player.speed > 0) g.started = true
     checkpoint(g)
   }
@@ -680,6 +832,7 @@ function update(dt) {
     updateNPC(b, dt)
     if (b.angry && b.air <= 0) chasing++
   }
+  soundCrossing(g)
   g.heat = Math.max(0, g.heat - dt * (g.chain ? 0.9 : 3.7))
   g.level = Math.min(5, Math.floor(g.heat / 19))
   if (g.mode === 'tutorial') coach(dt)
@@ -710,14 +863,13 @@ function hud() {
     score: digits(g.score),
     hits: String(g.hits),
     combo: Math.max(1, g.combo) + '×',
-    timer:
-      g.mode === 'rush'
-        ? raceTime(g.race)
-        : g.mode === 'tutorial'
-          ? 'Practice'
-          : g.mode === 'free'
-            ? 'Free ride'
-            : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'),
+    timer: g.track
+      ? raceTime(g.race)
+      : g.mode === 'tutorial'
+        ? 'Practice'
+        : g.mode === 'free'
+          ? Campus.district(g.player.x, g.player.y)
+          : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'),
   })) {
     if ($(id).textContent !== value) $(id).textContent = value
   }
@@ -781,11 +933,11 @@ function render() {
     ctx.globalAlpha = 1
   }
   if (p.speed > 20) {
-    ctx.strokeStyle = '#fffc'
+    ctx.strokeStyle = '#ffffff9e'
     ctx.lineWidth = 2
     for (let i = 0; i < 23; i++) {
-      const a = rand(0, TAU),
-        r = rand(0.39, 0.61)
+      const a = i * 2.4,
+        r = 0.41 + ((i * 0.37 + g.elapsed * 2.45) % 1) * 0.18
       ctx.beginPath()
       ctx.moveTo(W * (0.5 + r * Math.cos(a)), H * (0.5 + r * Math.sin(a)))
       ctx.lineTo(W * (0.5 + (r + 0.12) * Math.cos(a)), H * (0.5 + (r + 0.12) * Math.sin(a)))
@@ -793,10 +945,17 @@ function render() {
     }
   }
   if (g.combo >= 2 && g.chain > 0 && g.mode !== 'tutorial') {
-    label(g.combo + '× COMBO', W / 2, H * 0.21, 24 + Math.max(0, g.chain - 2.76) * 47, gold, -0.08)
+    label(
+      g.combo + '× COMBO',
+      W / 2,
+      H * (g.track ? 0.246 : 0.21),
+      24 + Math.max(0, g.chain - 2.76) * 47,
+      gold,
+      -0.08,
+    )
   }
-  if (g.mode === 'rush') raceGuide(g)
-  else if (g.elapsed < 2 && g.mode !== 'tutorial') {
+  if (g.track) raceGuide(g)
+  else if (g.elapsed < 2 && g.mode === 'round' && p.speed < 1) {
     ctx.globalAlpha = clamp((2 - g.elapsed) * 3, 0, 1)
     label(
       touch ? 'PUSH UP TO RIDE' : 'W TO PEDAL   A / D TO STEER',
@@ -816,7 +975,7 @@ function frame(now) {
   if (state === 'play') {
     const wallSeconds = Math.max(0, (now - previous) * 0.001)
     if (game.mode === 'round') game.time -= wallSeconds
-    if (game.mode === 'rush' && game.started) game.race += wallSeconds
+    if (game.track && game.started) game.race += wallSeconds
     let remaining = dt
     if (game.freeze > 0) {
       const stopped = Math.min(game.freeze, dt)
@@ -831,7 +990,7 @@ function frame(now) {
     }
     hud()
     render()
-    if (game.time <= 0 || (game.mode === 'rush' && game.gate === course.length)) finish()
+    if (game.time <= 0 || (game.track && game.gate === game.track.gates.length)) finish()
   }
   requestAnimationFrame(frame)
 }
@@ -843,6 +1002,7 @@ document.querySelectorAll('button').forEach((btn) => btn.addEventListener('click
 if (!document.fullscreenEnabled) $('full').style.display = 'none'
 $('full').onclick = fullscreen
 $('start').onclick = () => start()
+$('late').onclick = () => start('late')
 $('rush').onclick = () => start('rush')
 $('learn').onclick = () => start('tutorial')
 $('skip').onclick = () => start()

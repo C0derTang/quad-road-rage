@@ -48,19 +48,19 @@ const Guide = (() => {
     c.restore()
   }
   function route(c, g, X, Y) {
-    if (g.mode !== 'rush') return
+    if (!g.track) return
     c.save()
     c.beginPath()
     c.moveTo(X(g.player.x), Y(g.player.y))
-    for (const gate of course.slice(g.gate)) c.lineTo(X(gate.x), Y(gate.y))
+    for (const gate of g.track.gates.slice(g.gate)) c.lineTo(X(gate.x), Y(gate.y))
     c.strokeStyle = '#342750'
     c.lineWidth = 5
     c.stroke()
     c.strokeStyle = gold
     c.lineWidth = 2.5
     c.stroke()
-    for (let i = g.gate; i < course.length; i++) {
-      const { x, y } = course[i]
+    for (let i = g.gate; i < g.track.gates.length; i++) {
+      const { x, y } = g.track.gates[i]
       c.fillStyle = i === g.gate ? gold : 'white'
       c.strokeStyle = ink
       c.beginPath()
@@ -96,7 +96,7 @@ const Guide = (() => {
     }
     c.restore()
     arrow(c, 140, 158, -Math.PI / 2)
-    const place = Campus.nearest(p.x, p.y).name
+    const place = g.mode === 'free' ? 'Campus map' : Campus.district(p.x, p.y)
     if (get('place').textContent !== place) get('place').textContent = place
   }
   function draw() {
@@ -184,7 +184,7 @@ const Guide = (() => {
     zoom = 1
     center = { x: (west + east) / 2, y: (north + south) / 2 }
     choose(lastState === 'title' ? places[0] : { ...game.player, name: 'Your location' })
-    const racing = lastState !== 'title' && game.mode === 'rush'
+    const racing = lastState !== 'title' && !!game.track
     get('travel').disabled = racing
     get('travel').textContent = racing
       ? 'Racing'
@@ -197,7 +197,7 @@ const Guide = (() => {
     last = performance.now()
   }
   get('travel').onclick = () => {
-    if (lastState !== 'title' && game.mode === 'rush') return
+    if (lastState !== 'title' && !!game.track) return
     const [x, y] = Campus.clearSpot(selected.x, selected.y)
     if (lastState === 'title') start('free', { x, y, angle: selected.angle })
     else {
