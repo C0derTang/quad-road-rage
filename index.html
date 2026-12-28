@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#10152e" />
+    <title>Quad Road Rage</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-state="title">
+    <svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="trophy" viewBox="0 0 16 16">
+        <path fill="#ed8524" d="M1 2H15V6H14V7H12V8H10V10H9V12H12V15H4V12H7V10H6V8H4V7H2V6H1Z" />
+        <path
+          fill="#ffdc38"
+          fill-rule="evenodd"
+          d="M4 1H12V2H16V6H15V7H14V8H11V9H9V11H7V9H5V8H2V7H1V6H0V2H4ZM2 3V6H4V3ZM12 3V6H14V3ZM5 12H11V13H5Z"
+        />
+        <path fill="#fff9bd" d="M5 2H7V6H5Z" />
+      </symbol>
+      <symbol id="volume" viewBox="0 0 20 20">
+        <path d="M1 7H5V6H6V5H7V4H8V3H10V17H8V16H7V15H6V14H5V13H1Z" />
+        <path
+          d="M12 7H14V8H15V12H14V13H12V11H13V9H12ZM15 4H17V5H18V7H19V13H18V15H17V16H15V14H16V12H17V8H16V6H15Z"
+        />
+      </symbol>
+      <symbol id="silent" viewBox="0 0 20 20">
+        <path
+          d="M1 7H5V6H6V5H7V4H8V3H10V17H8V16H7V15H6V14H5V13H1ZM12 7H14V8H15V9H16V8H17V7H19V9H18V11H19V13H17V12H16V11H15V12H14V13H12V11H13V9H12Z"
+        />
+      </symbol>
+      <symbol id="expand" viewBox="0 0 20 20">
+        <path d="M2 2H9V5H5V9H2ZM11 2H18V9H15V5H11ZM2 11H5V15H9V18H2ZM15 11H18V18H11V15H15Z" />
+      </symbol>
+      <symbol id="pause" viewBox="0 0 20 20"><path d="M4 3H8V17H4ZM12 3H16V17H12Z" /></symbol>
+      <symbol id="play" viewBox="0 0 12 14">
+        <path d="M0 0H2V1H4V2H6V3H8V4H10V5H12V9H10V10H8V11H6V12H4V13H2V14H0Z" />
+      </symbol>
+    </svg>
+    <canvas id="game" aria-label="Quad Road Rage playing field"></canvas>
+    <main id="title">
+      <div id="cover"></div>
+      <div id="branding">
+        <h1><svg id="logo" viewBox="-8 -5 112 87" role="img" aria-label="Quad Road Rage"></svg></h1>
+        <button class="action" id="start">
+          <svg><use href="#play" /></svg>Start ride
+        </button>
+        <div class="prompt">Press Enter</div>
+      </div>
+    </main>
+    <header>
+      <div class="panel" id="best">
+        <svg><use href="#trophy" /></svg>Best <span id="record">000000</span>
+      </div>
+      <div id="stats" class="panel">
+        <div>Score<b id="score">000000</b></div>
+        <div>Hits<b id="hits">0</b></div>
+        <div>Combo<b id="combo">1×</b></div>
+        <i id="chain"></i>
+      </div>
+      <div id="timer" class="panel">1:15</div>
+      <div id="chaos" class="panel">Chaos<span id="stars"></span></div>
+      <button class="panel square" id="sound" title="Mute (M)" aria-label="Mute">
+        <svg><use href="#volume" /></svg>
+      </button>
+      <button class="panel square" id="full" title="Full screen (F)" aria-label="Full screen">
+        <svg><use href="#expand" /></svg>
+      </button>
+      <button class="panel square" id="pauseBtn" title="Pause (P)" aria-label="Pause">
+        <svg><use href="#pause" /></svg>
+      </button>
+    </header>
+    <div id="boost" class="panel">
+      <span>Boost</span>
+      <div><i></i></div>
+    </div>
+    <section id="modal" class="panel" aria-live="polite">
+      <h2 id="heading">Paused</h2>
+      <div id="results">
+        <p id="verdict"></p>
+        <strong id="total"></strong>
+        <p>Hits <b id="endHits"></b></p>
+        <p>Max combo <b id="endCombo"></b></p>
+        <p>Near misses <b id="endNear"></b></p>
+      </div>
+      <p id="goal">Chain hits within 3 seconds.<br />Dodge angry bikers!</p>
+      <button class="action" id="again"></button>
+      <button id="home">Main menu</button>
+    </section>
+    <footer>
+      <div><kbd>WASD</kbd><span class="or">/</span><kbd>←↑↓→</kbd> Ride</div>
+      <div><kbd>Space</kbd> Drift</div>
+      <div><kbd>Shift</kbd> Boost</div>
+      <div><kbd>P</kbd> Pause</div>
+    </footer>
+    <div id="touch">
+      <div id="pad"><i></i></div>
+      <button id="driftKey">Drift</button><button id="boostKey">Boost</button>
+    </div>
+    <script src="title.js"></script>
+    <script src="campus.js"></script>
+    <script src="sprites.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>
