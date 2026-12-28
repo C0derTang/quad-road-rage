@@ -2,3 +2,5 @@
 data/map.js -diff linguist-generated
 vendor/three.js -diff linguist-vendored
 art/memorial.js -diff linguist-generated
+data/aerial.js -diff linguist-generated
+data/survey.js -diff linguist-generated

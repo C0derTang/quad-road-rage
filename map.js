@@ -29,21 +29,21 @@ const Guide = (() => {
     c.translate(-west, -north)
     Campus.paint(c, 0, 0, 1900, true)
   }
-  function arrow(c, x, y, angle) {
+  function rider(c, x, y, angle) {
     c.save()
     c.translate(x, y)
     c.rotate(angle)
-    c.fillStyle = '#ff323a'
-    c.strokeStyle = '#10152e'
-    c.lineWidth = 3
-    c.lineJoin = 'round'
     c.beginPath()
-    c.moveTo(16, 0)
-    c.lineTo(-12, 11)
-    c.lineTo(-7, 0)
-    c.lineTo(-12, -11)
-    c.closePath()
+    c.arc(0, 0, 10, 0, 2 * Math.PI)
+    c.fillStyle = '#e21d3f'
     c.fill()
+    c.lineWidth = 3
+    c.strokeStyle = '#151932'
+    c.stroke()
+    c.beginPath()
+    c.moveTo(2, 0)
+    c.lineTo(10, 0)
+    c.strokeStyle = 'white'
     c.stroke()
     c.restore()
   }
@@ -95,7 +95,7 @@ const Guide = (() => {
       c.fill()
     }
     c.restore()
-    arrow(c, 140, 158, -Math.PI / 2)
+    rider(c, 140, 158, -Math.PI / 2)
     const place = g.mode === 'free' ? 'Campus map' : Campus.district(p.x, p.y)
     if (get('place').textContent !== place) get('place').textContent = place
   }
@@ -142,7 +142,7 @@ const Guide = (() => {
     }
     if (lastState !== 'title') {
       const p = game.player
-      arrow(c, X(p.x), Y(p.y), p.angle)
+      rider(c, X(p.x), Y(p.y), p.angle)
     }
   }
   function list() {

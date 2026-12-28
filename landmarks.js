@@ -72,6 +72,7 @@ function createLandmarks({ scene, box, pole, part, canvasTex, plane }) {
     tex.colorSpace = T.SRGBColorSpace
     tex.anisotropy = 8
     const mesh = new T.Mesh(geo, new T.MeshLambertMaterial({ map: tex, color: 0xfffcf6 }))
+    mesh.position.y = Relief.height(0, 37)
     mesh.receiveShadow = true
     function ready() {
       tex.needsUpdate = true
@@ -126,23 +127,71 @@ function createLandmarks({ scene, box, pole, part, canvasTex, plane }) {
       c.fillRect(Math.random() * w, Math.random() * h, 2, 2)
     }
   })
+  // The arcade has a perforated masonry face, deep soffits, a separate
+  // shadowed back wall and round columns. Each bay shares the same textures.
+  const screen = canvasTex(512, 600, (c, w, h) => {
+    c.drawImage(bay.image, 0, 0)
+    c.globalCompositeOperation = 'destination-out'
+    c.beginPath()
+    c.arc(256, 340, 216, pi, 2 * pi)
+    c.lineTo(472, h)
+    c.lineTo(40, h)
+    c.fill()
+  })
+  const soffit = new T.MeshLambertMaterial({ color: 0x926d4d, side: T.DoubleSide })
   function row(x, z, a, count, width, height = 8) {
-    const m = plane(bay, width * count, height, x, height / 2, z, 0, a)
-    // Repeat the geometry UVs so rows of different lengths share one texture.
-    const uv = m.geometry.attributes.uv
-    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * count)
-    bay.wrapS = T.RepeatWrapping
+    const depth = 1.04
+    for (const [tex, d] of [
+      [bay, 0],
+      [screen, depth],
+    ]) {
+      const m = plane(
+        tex,
+        width * count,
+        height,
+        x + Math.sin(a) * d,
+        height / 2,
+        z + Math.cos(a) * d,
+        0,
+        a,
+      )
+      const uv = m.geometry.attributes.uv
+      for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * count)
+      tex.wrapS = T.RepeatWrapping
+    }
+    const vertices = [],
+      indices = []
+    for (let i = 0; i < count; i++) {
+      const center = (i + 0.5 - count / 2) * width
+      for (let j = 0; j <= 24; j++) {
+        const angle = (j * pi) / 24
+        const u = center + width * (216 / 512) * Math.cos(angle)
+        const v = (height * (260 + 216 * Math.sin(angle))) / 600
+        const k = vertices.length / 3
+        vertices.push(u, v, 0, u, v, depth)
+        if (j) indices.push(k - 2, k - 1, k, k, k - 1, k + 1)
+      }
+    }
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    geo.setIndex(indices)
+    geo.computeVertexNormals()
+    const curve = new T.Mesh(geo, soffit)
+    curve.rotation.y = a
+    curve.position.set(x, Relief.height(x, z), z)
+    curve.receiveShadow = true
+    scene.add(curve)
     return () => {
       const { column, block } = facade(x, z, a)
       for (let i = 0; i <= count; i++) {
         const u = (i - count / 2) * width
-        column('#bd966b', u, 1.87, 0.24, 0.4, 3.74)
-        column(trim, u, 0.29, 0.24, 0.62, 0.58)
-        for (let y of [0.62, 3.1, 3.56]) block(stone, u, y, 0.25, 1.15, 0.19, 1.16)
-        block(trim, u, 3.32, 0.25, 1, 0.32, 1.03)
+        column('#bd966b', u, 1.87, 0.92, 0.47, 3.74)
+        column(trim, u, 0.29, 0.92, 0.62, 0.58)
+        for (let y of [0.62, 3.1, 3.56]) block(stone, u, y, 0.92, 1.15, 0.19, 1.16)
+        block(trim, u, 3.32, 0.92, 1, 0.32, 1.03)
       }
-      block('#603921', 0, height - 0.12, 0.24, count * width, 0.26, 0.8)
-      block(clay, 0, height + 0.09, 0.4, count * width + 0.4, 0.23, 1.04)
+      block('#603921', 0, height - 0.12, 0.61, count * width, 0.26, 1.51)
+      block(clay, 0, height + 0.09, 0.67, count * width + 0.4, 0.23, 1.76)
     }
   }
   const rows = []
@@ -183,6 +232,17 @@ function createLandmarks({ scene, box, pole, part, canvasTex, plane }) {
     for (let j = 0; j < 5; j++)
       box(j % 2 ? '#b39b82' : '#c3ae94', 0, 0.08 * j, 33 + j * 0.78, 32, 0.14, 0.83)
     // A broad arch over the north entrance leaves the central ride line open.
+    // Connect both faces with a barrel vault and cap the gateway with tiles.
+    box(stone, 0, 10.14, -48, 14, 1.16, 20)
+    for (const s of sides) {
+      box(clay, 0, 11.47, -48 + s * 5.2, 14.7, 0.36, 10.8, s * 0.195)
+      box('#663d2e', 0, 10.48, -48 + s * 10.27, 14.6, 0.22, 0.62)
+      for (let j = 0; j < 14; j++) {
+        const u = ((j + 0.5) * 6) / 14
+        const y = 3.6 + Math.sqrt(36 - u * u)
+        box('#997453', s * u, (y + 10.1) / 2, -48, 6 / 14, 10.1 - y, 19.9)
+      }
+    }
     for (const z of [-58, -38]) {
       const { arch, block } = facade(0, z, 0)
       arch(0, 3.6, 0, 5.97, 0.95, 1.35, stone)
@@ -364,6 +424,7 @@ function createLandmarks({ scene, box, pole, part, canvasTex, plane }) {
     geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
     geo.computeVertexNormals()
     const bronze = new T.Mesh(geo, new T.MeshLambertMaterial({ color: 0x38776a, side: T.DoubleSide }))
+    bronze.position.y = Relief.height(148, 250)
     bronze.castShadow = bronze.receiveShadow = true
     scene.add(bronze)
   }

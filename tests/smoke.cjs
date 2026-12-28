@@ -20,6 +20,20 @@ async function check() {
     await page.keyboard.press('m')
     const lesson = (n) => page.waitForFunction((n) => game.lesson === n, n, { timeout: 6000 })
     await page.click('#learn')
+    const coverage = await page.evaluate(async () => {
+      await campusPhoto.decode()
+      return {
+        roofs: Relief.roofs.size,
+        quad: Relief.height(0, 0),
+        palm: Relief.height(0, -855),
+        aerial: campusPhoto.naturalWidth,
+        trees: Relief.trees.length / 3,
+      }
+    })
+    assert.ok(coverage.roofs > 4000 && coverage.trees > 10000)
+    assert.equal(coverage.aerial, 4096)
+    assert.ok(Math.abs(coverage.quad) < 1 && coverage.quad - coverage.palm > 3)
+
     await page.keyboard.down('w')
     await lesson(1)
     await page.keyboard.down('a')
@@ -89,6 +103,14 @@ async function check() {
     await page.keyboard.up('Shift')
     await page.keyboard.press('c')
     assert.equal(await page.evaluate(() => game.high), true)
+    await page.mouse.move(520, 340)
+    await page.mouse.down()
+    await page.mouse.move(650, 386, { steps: 5 })
+    await page.mouse.up()
+    await page.mouse.wheel(0, 220)
+    await page.waitForFunction(() => game.orbit && game.range > 100 && game.bearing < -0.5)
+    await page.keyboard.press('c')
+    assert.equal(await page.evaluate(() => game.high || game.orbit), false)
     await page.keyboard.press('Tab')
     await page.click('#zoomIn')
     await page.getByRole('button', { name: 'Stanford Stadium', exact: true }).click()
@@ -214,7 +236,7 @@ async function check() {
     assert.deepEqual(cues, [true, true, true, true, true])
     assert.deepEqual(errors, [])
     console.log(
-      'Passed tutorial, mute, 3D ride, scoring, pause, unlimited boost, skid, results, restart, local best, free ride, camera, map travel, church texture, both races, lean, FOV, curb hops and directional cues',
+      'Passed tutorial, mute, 3D ride, scoring, pause, unlimited boost, skid, results, restart, local best, free ride, 3D survey, aerial image, orbit and zoom, map travel, church texture, both races, lean, FOV, curb hops and directional cues',
     )
   } finally {
     await browser.close()

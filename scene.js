@@ -10,7 +10,7 @@ const World = (() => {
     up = new T.Vector3(0, 1, 0)
   const material = new T.MeshLambertMaterial({ flatShading: true })
   let landmarks, masonry, detail
-  const directions = []
+  let datum = null
   const shape = {
     frond: frond(),
     box: new T.BoxGeometry(),
@@ -67,6 +67,7 @@ const World = (() => {
         this.pools[type] = m = next
       }
       obj.updateMatrix()
+      obj.matrix.elements[13] += datum ?? Relief.height(obj.position.x, obj.position.z)
       m.setColorAt(m.count, color(col))
       m.setMatrixAt(m.count++, obj.matrix)
     }
@@ -114,9 +115,9 @@ const World = (() => {
     const mat = unlit
       ? new T.MeshBasicMaterial({ map: tex, fog: false, side: T.DoubleSide })
       : new T.MeshLambertMaterial({ map: tex, alphaTest: 0.5 })
-    const mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat)
+    const mesh = new T.Mesh(new T.PlaneGeometry(w, h, rx ? 36 : 1, rx ? 36 : 1), mat)
     mesh.rotation.set(rx, ry, 0)
-    mesh.position.set(x, y, z)
+    mesh.position.set(x, y + (rx ? 0 : Relief.height(x, z)), z)
     mesh.receiveShadow = !unlit
     scene.add(mesh)
     return mesh
@@ -128,10 +129,10 @@ const World = (() => {
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = T.PCFShadowMap
     scene.background = new T.Color('#91d8ff')
-    scene.fog = new T.Fog('#e4e9e8', 72, 210)
+    scene.fog = new T.Fog('#e4e9e8', 100, 500)
     sun.castShadow = true
-    sun.shadow.mapSize.set(1024, 1024)
-    Object.assign(sun.shadow.camera, { left: -27, right: 27, bottom: -27, top: 27, near: 1, far: 175 })
+    sun.shadow.mapSize.set(2048, 2048)
+    Object.assign(sun.shadow.camera, { left: -56, right: 56, bottom: -56, top: 56, near: 1, far: 218 })
     sun.shadow.camera.updateProjectionMatrix()
     sun.shadow.bias = -0.00032
     sun.shadow.normalBias = 0.024
@@ -183,40 +184,8 @@ const World = (() => {
     sky.renderOrder = -1
     sky.material.depthWrite = false
     scene.add(sky)
-    // Paint arrows on the pavement. Hide reverse-facing directions and avoid
-    // mixing local directions with the gold racing line.
-    function arrow(x, y, a, text) {
-      const tex = canvasTex(512, 320, (c, w, h) => {
-        c.fillStyle = '#903429'
-        c.beginPath()
-        c.moveTo(169, 92)
-        c.lineTo(256, 9)
-        c.lineTo(343, 92)
-        c.lineTo(343, 141)
-        c.lineTo(256, 58)
-        c.lineTo(169, 141)
-        c.fill()
-        c.font = 'bold 87px Arial'
-        c.textAlign = 'center'
-        c.fillText(text, w / 2, 260, w - 14)
-      })
-      const mark = plane(tex, 8.6, 6.4, x, 0.027, y, -Math.PI / 2)
-      mark.rotation.order = 'YXZ'
-      mark.rotation.y = -Math.PI / 2 - a
-      directions.push({ mark, x, y, a })
-    }
-    const { PI } = Math
-    arrow(-68, 0, PI, 'WEST QUAD')
-    arrow(64, 0, 0, 'GREEN LIBRARY')
-    arrow(0, -68, PI / 2, 'MAIN QUAD')
-    arrow(0, -85, -PI / 2, 'OVAL')
-    arrow(89, 64, -PI / 2, 'MAIN QUAD')
-    arrow(128.6, 288, -PI / 2, 'WHITE PLAZA')
-    arrow(150, 163, PI / 2, 'WHITE PLAZA')
-    arrow(128.6, 269, PI / 2, 'TRESIDDER')
-    arrow(151, 82, -PI / 2, 'GREEN LIBRARY')
-    arrow(151, 53, PI / 2, 'LASUEN MALL')
-    arrow(109, 118.6, PI, 'QUAD')
+    masonry = [makeSurface('stone'), makeSurface('tile')]
+    Relief.init(scene, masonry[0], masonry[1])
     detail = groundDetail()
     // Keep the tower in world space, with regular depth testing behind roofs.
     // The short-range fog and streamed mesh radius still apply to the city blocks.
@@ -228,9 +197,10 @@ const World = (() => {
       )
     }
     batch = new Batch(false, skyline)
+    datum = Relief.height(275, -89)
     landmarks = createLandmarks({ scene, box, pole, part, beam, canvasTex, plane })
     batch.end()
-    masonry = [makeSurface('stone'), makeSurface('tile')]
+    datum = null
     resize()
   }
   function resize() {
@@ -262,12 +232,27 @@ const World = (() => {
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     return (shader) => {
       shader.uniforms.detailMap = { value: tex }
+      shader.uniforms.aerial = { value: Relief.photo }
+      shader.vertexShader =
+        'varying vec2 campusUV;\n' +
+        shader.vertexShader.replace(
+          '#include <worldpos_vertex>',
+          `
+        #include <worldpos_vertex>
+        vec3 site=(modelMatrix*vec4(transformed,1.)).xyz;
+        campusUV=(vec2(2999.768,3028.457)+vec2(.9659*site.x-.25878*site.z,-.25878*site.x-.9659*site.z)*vec2(1.25757,1.262))/6400.;
+      `,
+        )
       shader.fragmentShader =
-        'uniform sampler2D detailMap;\n' +
+        'uniform sampler2D detailMap;uniform sampler2D aerial;varying vec2 campusUV;\n' +
         shader.fragmentShader.replace(
           '#include <map_fragment>',
           `
         #include <map_fragment>
+        vec3 photo=texture2D(aerial,campusUV).rgb;
+        float lawn=smoothstep(.02,.085,diffuseColor.g-diffuseColor.r);
+        float farView=smoothstep(72.,198.,vFogDepth);
+        diffuseColor.rgb=mix(diffuseColor.rgb,photo*1.15,mix(.07+.18*lawn,.7,farView));
         vec2 detail = texture2D(detailMap, vMapUv * 18.).rg;
         float paving = smoothstep(0.05,0.2,diffuseColor.r-diffuseColor.b);
         diffuseColor.rgb *= 0.76 + 1.10 * mix(detail.r,detail.g,paving);
@@ -321,6 +306,7 @@ const World = (() => {
           c.strokeRect(-1520, -1700, 3200, 3040)
         })
         const mesh = plane(tex, size, size, X, 0, Z, -Math.PI / 2)
+        Relief.terrainTile(mesh)
         mesh.material.onBeforeCompile = detail
         mesh.i = a
         mesh.j = b
@@ -395,7 +381,7 @@ const World = (() => {
         roofFaces.push([a, b, c, col])
         return
       }
-      positions.push(...a, ...b, ...c)
+      for (const [x, y, z] of [a, b, c]) positions.push(x, y + Relief.height(x, z), z)
       const t = color(col)
       const alongX =
         Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]) || Math.abs(c[0] - a[0]) > Math.abs(c[2] - a[2])
@@ -412,17 +398,20 @@ const World = (() => {
       tri(a, c, d, col)
     }
     const sand = ['#dfba8c', '#e6d3b1', '#edd0a2', '#dfaf8b', '#fae6ce']
-    for (const [name, ht, outline, holes, ext, type] of Campus.buildings) {
+    for (const building of Campus.buildings) {
+      const [name, ht, outline, holes, ext, type] = building
+      const measured = Relief.roofs.get(building)
       if (type === 'tower' || !Campus.near(ext, x, z, 230)) continue
       const n = Math.floor(Math.abs(outline[0] * 721))
       const h =
-        name === 'Bing Wing'
+        measured ??
+        (name === 'Bing Wing'
           ? 22
           : name === 'Bing Concert Hall'
             ? 6.5
             : name === 'Cantor Arts Center'
               ? 12
-              : Math.min(ht || (name ? 9 + (n % 4) * 3 : 6 + (n % 3) * 2), 34)
+              : Math.min(ht || (name ? 9 + (n % 4) * 3 : 6 + (n % 3) * 2), 34))
       const fill =
         type === 'stadium'
           ? '#cc5342'
@@ -439,30 +428,32 @@ const World = (() => {
         for (let i = 0; i < a.length; i += 2) result.push(new T.Vector2(a[i], a[i + 1]))
         return result
       }
-      const outer = vec(outline),
-        inner = holes.map(vec)
-      const triangles = T.ShapeUtils.triangulateShape(outer, inner)
-      for (const q of [outer, ...inner]) for (const v of q) points.push([v.x, h, v.y])
-      if (type === 'arcade' || type === 'church') {
-        const [X, Z, U, V] = ext,
-          W = U - X,
-          D = V - Z
-        const church = type === 'church'
-        const lift = church ? 11.2 : Math.min(4.2, Math.min(W, D) * 0.18)
-        const a = [X, h, Z],
-          b = [U, h, Z],
-          c = [U, h, V],
-          d = [X, h, V]
-        const inset = church ? 0 : Math.min(W, D) * 0.5
-        const l = [W > D ? X + inset : X + W / 2, h + lift, W > D ? Z + D / 2 : Z + inset]
-        const r = [W > D ? U - inset : X + W / 2, h + lift, W > D ? Z + D / 2 : V - inset]
-        tri(a, b, W > D ? r : l, church ? fill : roof, !church)
-        tri(b, c, r, roof, true)
-        tri(c, d, W > D ? l : r, church ? fill : roof, !church)
-        tri(d, a, l, roof, true)
-        tri(a, l, r, roof, true)
-        tri(c, l, r, roof, true)
-      } else for (const [a, b, c] of triangles) tri(points[a], points[c], points[b], roof, true)
+      if (!measured) {
+        const outer = vec(outline),
+          inner = holes.map(vec)
+        const triangles = T.ShapeUtils.triangulateShape(outer, inner)
+        for (const q of [outer, ...inner]) for (const v of q) points.push([v.x, h, v.y])
+        if (type === 'arcade' || type === 'church') {
+          const [X, Z, U, V] = ext,
+            W = U - X,
+            D = V - Z
+          const church = type === 'church'
+          const lift = church ? 11.2 : Math.min(4.2, Math.min(W, D) * 0.18)
+          const a = [X, h, Z],
+            b = [U, h, Z],
+            c = [U, h, V],
+            d = [X, h, V]
+          const inset = church ? 0 : Math.min(W, D) * 0.5
+          const l = [W > D ? X + inset : X + W / 2, h + lift, W > D ? Z + D / 2 : Z + inset]
+          const r = [W > D ? U - inset : X + W / 2, h + lift, W > D ? Z + D / 2 : V - inset]
+          tri(a, b, W > D ? r : l, church ? fill : roof, !church)
+          tri(b, c, W > D ? r : l, roof, true)
+          tri(c, d, W > D ? l : r, church ? fill : roof, !church)
+          tri(d, a, W > D ? l : r, roof, true)
+          tri(a, l, r, roof, true)
+          tri(c, l, r, roof, true)
+        } else for (const [a, b, c] of triangles) tri(points[a], points[c], points[b], roof, true)
+      }
       for (const loop of loops)
         Campus.ring(loop, (u, v, s, t) => {
           const length = Math.hypot(u - s, v - t)
@@ -470,7 +461,7 @@ const World = (() => {
           const angle = -Math.atan2(t - v, s - u),
             mx = (u + s) / 2,
             mz = (v + t) / 2
-          wall([u, 0, v], [s, 0, t], [s, h, t], [u, h, v], fill)
+          if (!measured) wall([u, 0, v], [s, 0, t], [s, h, t], [u, h, v], fill)
           if (length < 2 || Math.hypot(mx - x, mz - z) > 155) return
           if (
             (type === 'church' && v === 37 && t === 37) ||
@@ -479,8 +470,8 @@ const World = (() => {
             (name === 'Bing Wing' && mx < 204)
           )
             return
-          box(roof, mx, h, mz, length + 0.35, 0.54, 0.7, 0, angle)
-          box('#ffe8af', mx, h - 0.53, mz, length, 0.3, 0.38, 0, angle)
+          if (!measured) box(roof, mx, h, mz, length + 0.35, 0.54, 0.7, 0, angle)
+          if (!measured) box('#ffe8af', mx, h - 0.53, mz, length, 0.3, 0.38, 0, angle)
           if (type === 'arcade' || type === 'church' || type === 'stadium') return
           if (length > 12 && Math.hypot(mx - x, mz - z) < 115) {
             box('#85492e', mx, 1.55, mz, 3.42, 3.14, 0.32, 0, angle)
@@ -703,6 +694,7 @@ const World = (() => {
   }
   function actor(b, detail) {
     const { id, x, y, angle, step, air } = b
+    datum = Relief.height(x, y)
     const skin = skins[id],
       shirt = shirts[id],
       hair = id % 3 === 2 ? '#9d502b' : '#382539'
@@ -713,7 +705,8 @@ const World = (() => {
     const lean = air > 0 ? air * 7 * b.spin : b.dive > 0 ? Math.sin(b.dive * 7) * b.spin : b.lean || 0
     const hop = b.hop ? 1 - b.hop / 0.34 : 0
     const lift = 0.38 * Math.sin(hop * Math.PI)
-    const pitch = air > 0 ? air * 5 : (b.pitch || 0) - 0.18 * Math.sin(hop * 2 * Math.PI)
+    const pitch =
+      air > 0 ? air * 5 : (b.pitch || 0) - (b.grade || 0) - 0.18 * Math.sin(hop * 2 * Math.PI)
     frame.rotation.set(pitch, Math.PI / 2 - angle, lean, 'YXZ')
     if (ride) {
       // Lean around the tire contact line, not the rider's waist.
@@ -806,40 +799,30 @@ const World = (() => {
       model('round', skin, s * 0.36, handY, hand, 0.19, 0.19, 0.2)
       if (!ride && b.phone && s === 1) model('box', ink, 0.33, 1.49, 0.4, 0.19, 0.32, 0.056, 0.35)
     }
+    datum = null
   }
-  // Ground markings stay in world space and foreshorten with the road.
-  function chevron(x, z, a, size, col, height = 0.04) {
-    const u = Math.cos(a) * size,
-      v = Math.sin(a) * size
-    for (const s of [-1, 1]) {
-      const X = x - u * 0.83 - s * v * 0.88,
-        Z = z - v * 0.83 + s * u * 0.88
-      const yaw = -Math.atan2(z - Z, x - X)
-      const l = Math.hypot(x - X, z - Z)
-      box('#352539', (X + x) / 2, height, (Z + z) / 2, l + 0.14, 0.018, size * 0.49, 0, yaw)
-      box(col, (X + x) / 2, height + 0.018, (Z + z) / 2, l, 0.015, size * 0.32, 0, yaw)
-    }
-  }
-  function racingLine(g) {
-    const gates = g.track.gates
-    for (let i = g.gate; i < Math.min(gates.length, g.gate + 2); i++) {
-      const next = gates[i],
-        prev = gates[i - 1] || g.track
-      const dx = next.x - prev.x,
-        dz = next.y - prev.y,
-        len = Math.hypot(dx, dz)
-      const exit = gates[i + 1]
-      const turn = exit ? diff(exit.angle, next.angle) : 0
-      const spacing = Math.abs(turn) > 0.3 ? 5 : 9
-      // Rotate into the exit over the last bike lengths, before the gate changes.
-      for (let d = 4; d < len; d += spacing) {
-        const x = next.x - (d * dx) / len,
-          z = next.y - (d * dz) / len
-        if (Math.hypot(g.player.x - x, g.player.y - z) > 82) continue
-        const arc = clamp(1 - d / 23, 0, 1)
-        const a = next.angle + arc * turn
-        chevron(x, z, a, 1.37, arc && Math.abs(turn) > 0.3 ? '#ff8d1f' : '#ffdd2c')
-      }
+  // Lift the orbit over any intervening roofs, keeping the requested range.
+  function clearView(x, z, base) {
+    const dx = cam.position.x - x,
+      dz = cam.position.z - z
+    const horizontal = Math.hypot(dx, dz)
+    if (horizontal < 0.01) return
+    const u = dx / horizontal,
+      v = dz / horizontal
+    const y = cam.position.y - base
+    const range = Math.hypot(horizontal, y)
+    const angle = Math.atan2(y, horizontal)
+    let pitch = angle
+    Campus.sightline(x, z, u, v, horizontal, (b, d) => {
+      const eaves = Relief.roofs.get(b) ?? (b[1] || 14)
+      const top = Relief.height(x + u * d, z + v * d) - base + eaves + 3
+      const over = Math.atan2(top, Math.max(0.1, d - 0.8))
+      const before = Math.acos(Math.max(0, d - 0.8) / range)
+      pitch = Math.max(pitch, Math.min(over, before))
+    })
+    if (pitch > angle) {
+      const arm = range * Math.cos(pitch)
+      cam.position.set(x + arm * u, base + range * Math.sin(pitch), z + arm * v)
     }
   }
   function render(g) {
@@ -854,8 +837,7 @@ const World = (() => {
       scenery(x, z)
     }
     ground(x, z)
-    for (const q of directions)
-      q.mark.visible = !g.track && Math.cos(g.view - q.a) > 0.26 && Math.hypot(x - q.x, z - q.y) < 110
+    const base = Relief.height(x, z)
     let dist = cam.aspect < 0.95 ? 8.9 : 7.55
     for (let d = 0.5; d <= dist; d += 0.33) {
       if (Campus.blocked(x - cos * d, z - sin * d, 0.32, true)) {
@@ -867,7 +849,8 @@ const World = (() => {
     const shake = g.shake * 0.013
     cam.position.set(
       x - cos * g.camDist + rand(-shake, shake),
-      3.95 +
+      base +
+        3.65 +
         0.022 * p.speed -
         0.13 * p.squash +
         Math.max(0, 3.8 - g.camDist) * 0.72 +
@@ -885,21 +868,41 @@ const World = (() => {
       clamp((distance - 54) / 35, 0, 1)
     cam.lookAt(
       x + cos * (g.camDist * 0.62),
-      Math.min(3.22 + lift * 3.1 * clamp(1 - p.speed / 18, 0, 1), g.camDist * 0.64),
+      base + Math.min(2.74 + lift * 3.1 * clamp(1 - p.speed / 18, 0, 1), g.camDist * 0.64),
       z + sin * (g.camDist * 0.62),
     )
-    if (g.high) {
-      cam.position.set(x - cos * g.camDist, 20, z - sin * g.camDist)
-      cam.lookAt(x + cos * 3, 0, z + sin * 3)
+    const intro = g.high ? 0 : g.flyover
+    const pull = intro * intro * (3 - 2 * intro)
+    if (g.high || g.orbit || pull > 0) {
+      const yaw = g.view + g.bearing + pull * 0.78
+      const pitch = g.tilt
+      const radius = g.range
+      const r = radius * Math.cos(pitch)
+      const mix = g.high || g.orbit ? 1 : pull
+      cam.position.lerp(
+        V.set(x - r * Math.cos(yaw), base + radius * Math.sin(pitch), z - r * Math.sin(yaw)),
+        mix,
+      )
+      clearView(x, z, base)
+      cam.lookAt(x + cos * 5 * (1 - mix), base + 2.74 - mix * 1.84, z + sin * 5 * (1 - mix))
     }
-    cam.rotateZ(g.high ? 0 : -p.lean * 0.07)
+    cam.rotateZ(g.high || g.orbit ? 0 : -p.lean * 0.07)
+    scene.fog.far = g.high || g.orbit ? Math.max(590, g.range * 3.5) : 510
+    Relief.visibility(cam.position.x, cam.position.z, scene.fog.far)
     sky.position.copy(cam.position)
-    sun.target.position.set(x + cos * 10, 0, z + sin * 10)
-    sun.position.copy(sun.target.position).add(V.set(-49, 62, -36))
+    sun.target.position.set(x + cos * 10, base, z + sin * 10)
+    // Widen the directional shadow volume for aerial views without losing
+    // contact detail at the wheels when the chase camera returns.
+    const span = Math.max(56, Math.ceil(((cam.position.y - base) * 1.75) / 28) * 28)
+    const shadow = sun.shadow.camera
+    if (span !== shadow.right) {
+      Object.assign(shadow, { left: -span, right: span, top: span, bottom: -span, far: span * 4 })
+      shadow.updateProjectionMatrix()
+    }
+    sun.position.copy(sun.target.position).add(V.set(-49, 62, -36).multiplyScalar(span / 56))
     batch = dynamic
     batch.begin()
     if (g.track) {
-      racingLine(g)
       for (let i = g.gate; i < Math.min(g.gate + 2, g.track.gates.length); i++) {
         const { x, y, angle, radius } = g.track.gates[i],
           c = Math.sin(angle),
@@ -910,8 +913,6 @@ const World = (() => {
             Z = y + radius * s * sign
           pole(col, X, 3, Z, 0.235, 6)
           for (let j = 0; j < 4; j++) pole('#382839', X, 0.75 + j * 1.26, Z, 0.245, 0.48)
-          for (const a of [-1, 1])
-            beam(col, X, 3, Z, X + sign * c * 1.3, 3 + a * 1.5, Z + sign * s * 1.3, 0.45, 'box')
         }
         beam(
           col,
@@ -938,11 +939,6 @@ const World = (() => {
             Math.PI / 2 - angle,
           )
         }
-        if (i === g.gate)
-          for (const sign of [-1, 1]) {
-            const h = 7.1 + Math.sin(g.elapsed * 5) * 0.31
-            beam(col, x, h, y, x + c * sign * 1.65, h + 1.42, y + s * sign * 1.65, 0.65, 'box')
-          }
       }
     }
     if (Math.hypot(x - 148, z - 250) < 80) {
@@ -986,7 +982,7 @@ const World = (() => {
           -b.intent,
         )
         box(col, b.x + u * length * 0.5, 0.09, b.y + v * length * 0.5, length, 0.018, 0.24, 0, -b.intent)
-        chevron(b.x + u * length, b.y + v * length, b.intent, 0.94 * a, col, 0.11)
+        pole(col, b.x + u * length, 0.11, b.y + v * length, 0.26 * a, 0.05)
       }
       actor(b, d2 < 28 * 28)
     }
@@ -1037,7 +1033,7 @@ const World = (() => {
     renderer.render(scene, cam)
   }
   function project(x, h, z) {
-    V.set(x, h, z).project(cam)
+    V.set(x, h + Relief.height(x, z), z).project(cam)
     if (V.z > 1 || V.z < -1) return null
     return [((V.x + 1) * W) / 2, ((1 - V.y) * H) / 2]
   }

@@ -29,6 +29,7 @@ const Campus = (() => {
       Math.max(y, v) + r + 3,
     )
     edges.push(e)
+    return e
   }
   function distance(e, x, y) {
     const t = e.d ? Math.max(0, Math.min(1, ((x - e.x) * e.dx + (y - e.y) * e.dy) / e.d)) : 0
@@ -41,6 +42,26 @@ const Campus = (() => {
       if (dx * dx + dy * dy < (r + e.r) ** 2) return true
     }
     return false
+  }
+  // Visit crossing walls along a horizontal ray. The collision grid indexes
+  // each edge with a three-metre margin, so only a few cells need testing.
+  function sightline(x, y, u, v, reach, visit) {
+    let previous
+    for (let i = 0; i <= reach + 2; i += 3) {
+      const cell = grid.get(key(x + i * u, y + i * v))
+      if (cell === previous) continue
+      previous = cell
+      for (const e of cell || []) {
+        if (!e.building) continue
+        const cross = u * e.dy - v * e.dx
+        if (Math.abs(cross) < 1e-6) continue
+        const dx = e.x - x,
+          dy = e.y - y
+        const t = (dx * v - dy * u) / cross
+        const d = (dx * e.dy - dy * e.dx) / cross
+        if (t >= 0 && t <= 1 && d > 0 && d < reach) visit(e.building, d)
+      }
+    }
   }
   function resolve(b, r) {
     let bumped = false
@@ -179,7 +200,10 @@ const Campus = (() => {
   }
   for (const b of buildings) {
     b[4] = extents(b[2])
-    for (const a of [b[2], ...b[3]]) ring(a, edge)
+    for (const a of [b[2], ...b[3]])
+      ring(a, (x, y, u, v) => {
+        edge(x, y, u, v).building = b
+      })
   }
   for (const f of fields) {
     f[2] = extents(f[1])
@@ -504,6 +528,7 @@ const Campus = (() => {
     district,
     clearSpot,
     blocked,
+    sightline,
     resolve,
     localLanes,
     curbs,

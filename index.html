@@ -50,8 +50,8 @@
           <svg id="logo" viewBox="-8 -5 112 87" role="img" aria-label="Quad Road Rage 3D"></svg
           ><span id="edition">3D</span>
         </h1>
-        <button class="action" id="start">
-          <svg><use href="#play" /></svg>Start ride
+        <button class="action" id="start" disabled>
+          <svg><use href="#play" /></svg><span id="startLabel">Loading campus…</span>
         </button>
         <nav>
           <button id="rush" class="panel">Campus Rush</button>
@@ -90,9 +90,18 @@
     <button id="radar" title="Campus map (Tab)">
       <canvas width="280" height="280" id="mini"></canvas><span id="place">Main Quad</span>
     </button>
-    <a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
-      >© OpenStreetMap</a
-    >
+    <div id="osm">
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+        >© OpenStreetMap</a
+      >
+      ·
+      <a
+        href="https://github.com/C0derTang/quad-road-rage/blob/main/data/README.md"
+        target="_blank"
+        rel="noopener"
+        >USGS · NAIP</a
+      >
+    </div>
     <div id="lesson" class="panel">
       <div>
         <b id="step"></b>
@@ -160,6 +169,9 @@
     <script src="campus.js"></script>
     <script src="art/memorial.js"></script>
     <script src="landmarks.js"></script>
+    <script src="data/survey.js"></script>
+    <script src="data/aerial.js"></script>
+    <script src="relief.js"></script>
     <script src="scene.js"></script>
     <script src="map.js"></script>
     <script src="game.js"></script>

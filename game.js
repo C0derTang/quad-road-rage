@@ -180,27 +180,10 @@ function raceGuide(g) {
   if (!gate) return
   const dx = gate.x - g.player.x,
     dy = gate.y - g.player.y
-  const angle = diff(Math.atan2(dy, dx), g.view)
   const y = Math.max(83, H * 0.153)
   const text =
     'GATE ' + (g.gate + 1) + '/' + g.track.gates.length + '   ' + Math.ceil(Math.hypot(dx, dy)) + ' M'
-  label(text, W / 2 + 12, y, 16, gold)
-  ctx.save()
-  ctx.translate(W / 2 - 86, y)
-  ctx.rotate(angle)
-  ctx.beginPath()
-  ctx.moveTo(0, -13)
-  ctx.lineTo(10, 10)
-  ctx.lineTo(0, 5)
-  ctx.lineTo(-10, 10)
-  ctx.closePath()
-  ctx.lineJoin = 'round'
-  ctx.strokeStyle = ink
-  ctx.lineWidth = 5
-  ctx.stroke()
-  ctx.fillStyle = gold
-  ctx.fill()
-  ctx.restore()
+  label(text, W / 2, y, 16, gold)
   if (!g.started) {
     const hintY = W < H ? H * 0.36 : H * 0.27
     label(
@@ -294,6 +277,11 @@ function relocate(x, y, angle) {
   g.cue = null
   g.view = angle
   g.camDist = 0
+  g.flyover = g.track || g.mode === 'tutorial' ? 0 : 1
+  g.bearing = 0
+  g.tilt = 0.79
+  g.range = 78
+  g.orbit = false
   g.combo = g.chain = g.freeze = g.shake = 0
   g.marks = []
   g.effects = []
@@ -418,7 +406,7 @@ function coach(dt) {
 function pause() {
   if (state !== 'play') return
   $('goal').textContent = game.track
-    ? 'Follow the arrows through ' +
+    ? 'Ride through ' +
       game.track.gates.length +
       ' gates. Beat ' +
       game.track.gold +
@@ -553,6 +541,12 @@ function drive(dt) {
   p.angle += dt * yaw
   const u = Math.cos(p.angle),
     v = Math.sin(p.angle)
+  p.grade = approach(
+    p.grade || 0,
+    (Relief.height(p.x + u, p.y + v) - Relief.height(p.x - u, p.y - v)) * 0.5,
+    ease(9),
+  )
+  g.flyover = Math.max(0, g.flyover - dt * (pedal || boost ? 2.8 : 1 / 1.95))
   const target = boost ? 30 : pedal * (pedal < 0 ? 6 : brake ? 5 : 16.8)
   const grip = p.stun > 0 ? 0.9 : brake ? 1.7 : pedal || boost ? 6.35 : 2.4
   const oldX = p.x,
@@ -560,6 +554,11 @@ function drive(dt) {
     oldSpeed = p.speed
   p.vx = approach(p.vx, target * u, ease(grip))
   p.vy = approach(p.vy, target * v, ease(grip))
+  if (!boost && p.speed > 1) {
+    const gravity = 9.81 * p.grade * dt
+    p.vx -= gravity * u
+    p.vy -= gravity * v
+  }
   p.x += p.vx * dt
   p.y += p.vy * dt
   p.rim = false
@@ -1011,7 +1010,7 @@ $('sound').onclick = toggleSound
 $('pauseBtn').onclick = pause
 $('again').onclick = () => (state === 'paused' ? resume() : start(game.mode))
 $('switchView').onclick = () => {
-  game.high = !game.high
+  toggleView()
   resume()
 }
 $('home').onclick = () => changeState('title')
@@ -1038,7 +1037,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
   if (e.code === 'KeyC' && state === 'play') {
-    game.high = !game.high
+    toggleView()
   }
   if (e.code === 'KeyM') toggleSound()
   if (e.code === 'KeyF') fullscreen()
@@ -1095,3 +1094,55 @@ pad.onlostpointercapture = () => {
 resize()
 
 requestAnimationFrame(frame)
+
+function toggleView() {
+  game.high = !game.orbit && !game.high
+  game.orbit = false
+  game.flyover = 0
+  game.tilt = 0.79
+  game.range = 78
+  game.bearing = 0
+}
+// Drag around the rider or use the wheel to inspect the terrain and rooflines.
+const worldCanvas = $('world')
+let dragView
+worldCanvas.addEventListener('pointerdown', (e) => {
+  if (state !== 'play' || e.button !== 0) return
+  worldCanvas.setPointerCapture(e.pointerId)
+  dragView = { x: e.clientX, y: e.clientY, id: e.pointerId }
+})
+worldCanvas.addEventListener('pointermove', (e) => {
+  if (state !== 'play' || dragView?.id !== e.pointerId) return
+  if (!game.orbit && !game.high) {
+    game.range = 13
+    game.tilt = 0.38
+  }
+  game.orbit = true
+  game.flyover = 0
+  game.bearing -= (e.clientX - dragView.x) * 0.008
+  game.tilt = clamp(game.tilt + (e.clientY - dragView.y) * 0.006, 0.23, 1.5)
+  dragView.x = e.clientX
+  dragView.y = e.clientY
+})
+worldCanvas.addEventListener('lostpointercapture', () => {
+  dragView = null
+})
+worldCanvas.addEventListener(
+  'wheel',
+  (e) => {
+    if (state !== 'play') return
+    e.preventDefault()
+    if (!game.orbit && !game.high) {
+      game.range = 11
+      game.tilt = 0.4
+    }
+    game.orbit = true
+    game.flyover = 0
+    game.range = clamp(game.range * Math.exp(e.deltaY * 0.0028), 7, 280)
+    game.tilt = clamp(game.tilt + e.deltaY * 0.0007, 0.26, 1.46)
+  },
+  { passive: false },
+)
+
+$('startLabel').textContent = 'Start ride'
+$('start').disabled = false
