@@ -9,9 +9,8 @@ const Report = (() => {
   const count = (n) => n.toLocaleString('en-US')
 
   function finding(g) {
-    const { bikers, tours, buses, racks, flips, tricks } = g.stats
+    const { bikers, tours, racks, flips, tricks } = g.stats
     if (g.maxCombo >= 50) return 'The Farm has entered the transfer portal.'
-    if (buses) return 'The Marguerite now stops when YOU wave.'
     if (g.maxCombo >= 20) return 'Bike safety is now a four-unit class.'
     if (tours >= 2) return 'Admissions has moved all tours to Zoom.'
     if (flips) return 'Great rotation. Wrong kind of spin class.'
@@ -121,10 +120,10 @@ const Report = (() => {
         c.fill()
       }
     }
-    const { bikers, tours, buses, racks } = g.stats
+    const { bikers, tours, racks } = g.stats
     const students = Math.max(0, g.hits - bikers)
-    const damages = students * 85 + bikers * 429 + tours * 1200 + buses * 7800 + racks * 650
-    const hearings = Math.ceil((g.hits + tours * 3 + buses * 7 + racks * 2) / 8)
+    const damages = students * 85 + bikers * 429 + tours * 1200 + racks * 650
+    const hearings = Math.ceil((g.hits + tours * 3 + racks * 2) / 8)
     const district = Campus.district(g.player.x, g.player.y)
     const mode = { free: 'Free Ride', daily: 'Daily', late: 'Late to Class' }[g.mode]
     const seconds = g.mode === 'late' ? g.race : g.dailyDone ?? g.rideTime ?? g.elapsed
@@ -162,7 +161,7 @@ const Report = (() => {
       ['Students bonked', count(students)],
       ['Bikers launched', count(bikers)],
       ['Tour groups disrupted', count(tours)],
-      ['Marguerites evaded', count(buses)],
+      ['Tricks landed', count(g.stats.tricks)],
       ['Estimated damages', '$' + count(damages)],
       ['Hearings pending', count(hearings)],
     ]

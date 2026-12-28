@@ -5,10 +5,25 @@
   border-left: 2px solid #495576;
   padding-left: 0.65em;
 }
+#rideTools {
+  display: flex;
+  gap: 0.65em;
+  margin-top: 0.4em;
+  width: 100%;
+  justify-content: center;
+}
+#rideTools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  font-size: 0.9em;
+  background: #303c63;
+  min-height: 2.9em;
+  padding: 0 0.8em;
+}
 #rideReport {
-  background: none;
   color: var(--yellow);
-  margin-top: 0.55em;
 }
 #switchView {
   margin-top: 0;

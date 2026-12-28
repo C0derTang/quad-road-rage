@@ -79,7 +79,7 @@ async function check() {
     return page
   }
   async function daily(page) {
-    await page.click('#best')
+    await page.click('#garage')
     await page.click('[data-tab="daily"]')
     const title = await page.textContent('#dailyTitle')
     await page.click('#rideDaily')
@@ -94,7 +94,7 @@ async function check() {
   }
   try {
     const rider = await profile()
-    await rider.click('#best')
+    await rider.click('#garage')
     assert.equal(await rider.locator('#bikeList button').count(), 4)
     assert.equal(await rider.locator('#bikeList button[aria-pressed=true]').count(), 1)
     await rider.click('[data-tab=dorms]')
@@ -111,7 +111,16 @@ async function check() {
     await rider.keyboard.down('w')
     await rider.waitForFunction(() => game.hits >= 2 && game.elapsed > 5.3)
     await rider.keyboard.up('w')
+    await rider.keyboard.press('g')
+    assert.equal(await rider.isVisible('#bikeList'), true)
+    assert.equal(await rider.evaluate(() => state), 'paused')
+    await rider.keyboard.press('Escape')
+    assert.equal(await rider.evaluate(() => state), 'play')
     await rider.keyboard.press('p')
+    await rider.click('#pauseGarage')
+    assert.equal(await rider.isVisible('#bikeList'), true)
+    await rider.click('#closeClub')
+    assert.equal(await rider.evaluate(() => state), 'paused')
     await rider.click('#rideReport')
     const paused = () =>
       rider.evaluate(() => [state, game.score, game.elapsed, game.player.x, game.player.y])

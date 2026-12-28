@@ -2,12 +2,6 @@
 
 // Everything uses the ride clock so a pause freezes the jump and its rewards.
 const Tricks = (() => {
-  const powers = {
-    boba: 'Boba • sticky tires pull people in',
-    bull: 'Red Bull • curbs are launch pads',
-    banana: 'Dining hall banana • peel trail',
-    dead: 'Dead Week • nobody slept',
-  }
   // The approach to each high edge has a run-up and room to land.
   const ramps = [
     [-19, 0, 0],
@@ -72,8 +66,8 @@ const Tricks = (() => {
     }
   }
 
-  function launch(p, duration, height, flip, name) {
-    p.flight = { duration, height, flip, name, t: 0, from: p.lift || 0 }
+  function launch(p, duration, height, flip, scored = true) {
+    p.flight = { duration, height, flip, scored, t: 0, from: p.lift || 0 }
     p.hop = 0
     p.wheelie = 0
     p.kick = Math.max(p.kick, flip ? 4 : 1.5)
@@ -95,10 +89,10 @@ const Tricks = (() => {
     tone(105, 47, 0.14, 0.22, 'triangle')
     if (f.flip) {
       g.stats.flips++
-      Mayhem.award(g, 500, f.name, 7)
+      Mayhem.award(g, 500, 7)
       g.shake = Math.max(g.shake, 4)
       burst(p.x, p.y, 'dust', 10)
-    } else if (f.name && p.speed > 4) Mayhem.award(g, 75, f.name, 1)
+    } else if (f.scored && p.speed > 4) Mayhem.award(g, 75, 1)
   }
 
   // Called only for overlaps reported by the campus collision grid.
@@ -114,7 +108,7 @@ const Tricks = (() => {
       burst(prop.x, prop.y, 'spark', 12)
       tone(1060, 124, 0.28, 0.13, 'square')
       g.shake = Math.max(g.shake, 5)
-      Mayhem.award(g, 250, 'Free bike parking!', 5)
+      Mayhem.award(g, 250, 5)
       return true
     }
     if (prop.type === 'bench') {
@@ -122,7 +116,7 @@ const Tricks = (() => {
       if (p.speed < 4 || p.flight) return !!p.flight
       p.rail = { end: g.elapsed + 0.32, y: prop.y + 0.25 }
       p.hop = 0
-      Mayhem.award(g, 200, 'Bench grind!', 4)
+      Mayhem.award(g, 200, 4)
       tone(620, 92, 0.32, 0.14, 'sawtooth')
       return true
     }
@@ -133,7 +127,7 @@ const Tricks = (() => {
       p.vx *= 0.8
       p.vy = side * p.speed * 0.6
       p.rail = null
-      launch(p, 0.55, 0.82, false, '')
+      launch(p, 0.55, 0.82, false, false)
     }
     if (prop.type === 'garden' && p.lift > 0.75) {
       return Math.hypot(p.x - prop.x, p.y - prop.y) > 1.14
@@ -144,13 +138,7 @@ const Tricks = (() => {
       if (!eruption && p.speed < 4 && !p.flight) return false
       p.fountain = prop
       burst(prop.x, prop.y, 'splash', 22)
-      launch(
-        p,
-        eruption ? 1.32 : 0.88,
-        eruption ? 7 : 4.2,
-        true,
-        eruption ? 'Fountain eruption!' : 'Fountain hopping!',
-      )
+      launch(p, eruption ? 1.32 : 0.88, eruption ? 7 : 4.2, true)
       return true
     }
     return false
@@ -168,8 +156,8 @@ const Tricks = (() => {
       const speed = p.vx * x + p.vy * y
       p.lift = 0.3 * (along + 2)
       p.flip = 0.29 * Math.cos(r.angle - p.angle)
-      if (speed > 5 && along > 1.62) launch(p, 0.96, 3.55, true, 'Backflip!')
-      else if (speed < -5 && along > 1.62) launch(p, 0.54, 1.12, false, 'Wrong way!')
+      if (speed > 5 && along > 1.62) launch(p, 0.96, 3.55, true)
+      else if (speed < -5 && along > 1.62) launch(p, 0.54, 1.12, false)
       return
     }
   }
@@ -180,7 +168,6 @@ const Tricks = (() => {
       if (item.ready > g.elapsed || (item.x - p.x) ** 2 + (item.y - p.y) ** 2 > 4) continue
       item.ready = g.elapsed + 18
       g.power = { type: item.type, until: g.elapsed + 10, next: g.elapsed }
-      Mayhem.say(g, powers[item.type], 3)
       burst(item.x, item.y, 'spark', 10)
       tone(510, 770, 0.09, 0.14)
       tone(770, 1080, 0.14, 0.14, 'sine', 0.09)
@@ -204,8 +191,8 @@ const Tricks = (() => {
     if (!p.flight && !p.rail) {
       p.lift = p.flip = 0
       ramp(g, p)
-      if (!p.flight && g.power?.type === 'bull' && p.hop > 0) launch(p, 0.95, 3.8, true, 'Curb flip!')
-      if (!p.flight && p.jump) launch(p, 0.51, 1.28, false, 'Bunny hop!')
+      if (!p.flight && g.power?.type === 'bull' && p.hop > 0) launch(p, 0.95, 3.8, true)
+      if (!p.flight && p.jump) launch(p, 0.51, 1.28, false)
     }
     p.jump = false
     if (p.rail) {
@@ -216,7 +203,7 @@ const Tricks = (() => {
       effect(p.x, p.y, 'spark', -p.vx * 0.3, -p.vy * 0.3, 0.14)
       if (g.elapsed >= p.rail.end) {
         p.rail = null
-        launch(p, 0.29, 0.22, false, '')
+        launch(p, 0.29, 0.22, false, false)
       }
     }
     if (p.flight) flight(g, p, dt)
@@ -225,13 +212,13 @@ const Tricks = (() => {
     p.balance = wheeling ? (p.balance || 0) + p.speed * dt : 0
     if (p.balance >= 18) {
       p.balance -= 18
-      Mayhem.award(g, 125, 'Wheelie!', 2)
+      Mayhem.award(g, 125, 2)
     }
     const sliding = !p.flight && !p.rail && skid && Math.abs(p.turn) > 0.24
     p.slide = sliding ? (p.slide || 0) + p.speed * dt : 0
     if (p.slide >= 7) {
       p.slide -= 7
-      Mayhem.award(g, 150, 'Long drift!', 4)
+      Mayhem.award(g, 150, 4)
     }
     if (sliding && (p.smokeAt || 0) <= g.elapsed) {
       p.smokeAt = g.elapsed + 0.045
@@ -254,7 +241,7 @@ const Tricks = (() => {
       b.vx = Math.cos(b.angle) * 8
       b.vy = Math.sin(b.angle) * 8
       tone(420, 1620, 0.22, 0.14, 'triangle')
-      Mayhem.award(g, 175, 'Slipped on meal points!', 4)
+      Mayhem.award(g, 175, 4)
       break
     }
   }

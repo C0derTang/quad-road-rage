@@ -284,7 +284,6 @@ const Friends = (() => {
     g.ghost = ghost(g.invite, t)
     if (g.mode === 'free' && g.invite && !g.beaten && g.score > g.invite.score) {
       g.beaten = true
-      Mayhem.say(g, 'You beat ' + g.invite.name + '!', 6)
     }
     if (g.daily && !g.dailyDone && progress(g) >= g.daily.target) g.dailyDone = Math.max(0.01, t)
     return !!g.dailyDone

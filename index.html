@@ -11,6 +11,14 @@
   </head>
   <body data-state="title">
     <svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="bike" viewBox="0 0 24 16">
+        <path
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          d="M3 7h4l2 2v4l-2 2H3l-2-2V9zM17 7h4l2 2v4l-2 2h-4l-2-2V9zM5 11l4-6h8l-5 6H5m7 0L8 2H5m14 9L16 1h4"
+        />
+      </symbol>
       <symbol id="trophy" viewBox="0 0 16 16">
         <path fill="#ed8524" d="M1 2H15V6H14V7H12V8H10V10H9V12H12V15H4V12H7V10H6V8H4V7H2V6H1Z" />
         <path
@@ -56,6 +64,15 @@
         </button>
         <nav>
           <button id="late" class="panel">Late to Class</button>
+          <button
+            id="garage"
+            class="panel"
+            aria-haspopup="dialog"
+            aria-controls="club"
+            aria-keyshortcuts="G"
+          >
+            <svg aria-hidden="true"><use href="#bike" /></svg>Garage
+          </button>
           <button id="learn" class="panel">Tutorial</button>
           <button id="explore" class="panel">Campus Map</button>
         </nav>
@@ -63,7 +80,7 @@
     </main>
     <header>
       <button class="panel" id="best" title="Garage, dorm scores and daily ride">
-        <svg><use href="#trophy" /></svg>Garage <span id="record">000000</span>
+        <svg><use href="#trophy" /></svg>Best <span id="record">000000</span>
       </button>
       <div id="stats" class="panel">
         <div>Score<b id="score">000000</b></div>
@@ -145,7 +162,12 @@
       </div>
       <p id="goal">Chain hits within 3 seconds.<br />Dodge angry bikers!</p>
       <button class="action" id="again"></button>
-      <button id="rideReport">Report &amp; replay</button>
+      <div id="rideTools">
+        <button id="pauseGarage" aria-haspopup="dialog" aria-controls="club" aria-keyshortcuts="G">
+          <svg aria-hidden="true"><use href="#bike" /></svg>Garage
+        </button>
+        <button id="rideReport">Report &amp; replay</button>
+      </div>
       <button id="switchView">Change camera</button>
       <button id="pauseMap">Campus map</button>
       <button id="home">Main menu</button>
@@ -155,6 +177,7 @@
       <div><kbd>Space</kbd> Drift</div>
       <div><kbd>Shift</kbd> Boost</div>
       <div><kbd>J</kbd> Trick</div>
+      <div><kbd>G</kbd> Garage</div>
       <div><kbd>Tab</kbd> Map</div>
       <div><kbd>C</kbd> Camera</div>
       <div><kbd>P</kbd> Pause</div>

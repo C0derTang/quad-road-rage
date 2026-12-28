@@ -13,9 +13,9 @@ const Replay = (() => {
     next = g.elapsed
     sample(g)
   }
-  function mark(g, priority, caption) {
+  function mark(g, priority) {
     if (!best || priority >= best.priority) {
-      best = { priority, caption, time: g.elapsed, frames: null }
+      best = { priority, time: g.elapsed, frames: null }
     }
   }
   const copy = (item) => ({ ...item })
@@ -33,7 +33,6 @@ const Replay = (() => {
       event: g.event && copy(g.event),
       pickups: g.pickups?.map(copy),
       peels: g.peels?.map(copy),
-      bus: g.bus && copy(g.bus),
       broken: new Map(g.broken),
     })
     while (ring.length > 1 && ring[1].elapsed <= g.elapsed - seconds) ring.shift()
@@ -97,24 +96,6 @@ const Replay = (() => {
     c.font = 'bold 22px system-ui'
     c.fillStyle = 'white'
     c.fillText(Campus.district(f.player.x, f.player.y), 270, 99)
-    const delta = best ? f.elapsed - best.time : -1
-    const punch = delta >= -0.08 && delta < 1.08 && best.caption
-    c.save()
-    c.translate(270, 841)
-    if (punch) {
-      c.rotate(-0.055)
-      const pop = 1 + Math.max(0, 1 - Math.abs(delta - 0.04) * 5) * 0.09
-      c.scale(pop, pop)
-    }
-    c.fillStyle = punch ? gold : 'white'
-    c.lineJoin = 'round'
-    c.lineWidth = 9
-    c.strokeStyle = ink
-    c.font = punch ? '900 38px system-ui' : '26px Quad, monospace'
-    const caption = punch || (f.combo > 1 ? f.combo + '× COMBO' : digits(f.score) + ' PTS')
-    c.strokeText(caption, 0, 0, 458)
-    c.fillText(caption, 0, 0, 458)
-    c.restore()
     c.font = 'bold 16px system-ui'
     c.fillStyle = 'white'
     c.fillText('c0dertang.github.io/quad-road-rage', 270, 899)

@@ -32,7 +32,8 @@ Press **C** for a flyover. Drag across the scene to orbit the bike and scroll to
 | Space | Hold through a turn to skid. Release to regain grip. |
 | Shift | Hold for unlimited boost, up to 108 km/h. Release the handbrake to boost again immediately. |
 | J | Tap for a bunny hop. Keep holding after landing for a wheelie. |
-| B | Pause and open your incident report, Garage and replay |
+| G | Open the Garage. If you opened it while riding, closing it resumes the ride. |
+| B | Pause and open your incident report and replay |
 | X | Dismiss the tutorial and keep riding |
 | Tab | Open or close the campus map during a ride |
 | C | Switch between the chase camera and an aerial view, or exit orbit |
@@ -43,7 +44,7 @@ Press **C** for a flyover. Drag across the scene to orbit the bike and scroll to
 | F | Toggle fullscreen where supported |
 | R | Restart the current mode |
 
-On a touchscreen, push the left stick up to pedal, angle it to steer and use **Drift** and **Boost** with your other thumb. Tap **Hop** to jump or hold it to wheelie. Tap the minimap to travel or pause to switch cameras and open **Report & replay**.
+On a touchscreen, push the left stick up to pedal, angle it to steer and use **Drift** and **Boost** with your other thumb. Tap **Hop** to jump or hold it to wheelie. Tap the minimap to travel or pause to change bikes in **Garage**, switch cameras or open **Report & replay**.
 
 ## Read the road
 
@@ -76,13 +77,12 @@ The survey dates to April 2020 and the aerial image to 2022. Newer buildings and
 
 ## Make a scene
 
-![A flaming-wheel flip in Main Quad, with Hoover Tower and Memorial Church behind the rider](art/flip.jpg)
+![A backflip in Main Quad, with Hoover Tower and Memorial Church behind the rider](art/flip.jpg)
 
 - Ride through a bike rack at speed or skim a bench for a grind. Keep a wheelie going for 18 metres or drift through a turn for 7 metres to earn style points. Tricks buy a little time on an active combo.
 - **Boba** pulls nearby people in. **Red Bull** turns curb hops into flips. **Dining hall bananas** leave a trail of slippery peels. **Dead Week** makes the crowd alternate between sleepwalking and panic. Pickups last ten seconds.
 - Every 20–40 seconds, look out for a class dismissal, Admit Weekend, Finals Week, bike theft, fountain hopping or Big Game. The Late to Class race stays clear of events, ramps and pickups.
-- A 5× combo sets your tires on fire. At 10×, your wheels grow. At 15×, big hits go into slow motion. At 20×, the cycling team gives chase. At 30×, dodge the Marguerite for a 3,000-point bonus. At 50×, a ten-second shockwave sends the crowd flying.
-- Open **Garage** on the title screen to change bikes. Start with the rusty frosh bike. Score 3,000 in a ride for the road bike, reach 10× for the tandem or land three flips in one ride for the unicycle. All four have the same handling.
+- Open **Garage** beside Late to Class on the title screen or from the pause menu to change bikes. Start with the rusty frosh bike. Score 3,000 in a ride for the road bike, reach 10× for the tandem or land three flips in one ride for the unicycle. All four have the same handling.
 
 ## Challenge friends
 

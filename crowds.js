@@ -3,30 +3,11 @@
 // Campus traffic belongs to the simulation. No wall timers or render-time
 // randomness, so a daily ride starts with the same cast and event order.
 const Crowds = (() => {
-  const dialogue = {
-    cs: ["I DIDN'T COMMIT!", 'That was my last late day.', 'My code worked before this.'],
-    founder: ['Can I pitch you?', 'We’re pivoting to air travel.', 'That’s a $4M pre-seed idea.'],
-    tour: ['Is this Harvard?', 'Is that included in tuition?', 'Do you take the Common App?'],
-    premed: ['MY GPA!', 'Does this count as clinical?', 'I need those volunteering hours!'],
-    freshman: ['WHERE’S 420?', 'My RA said this was a shortcut.', 'Which way is West Campus?'],
-    professor: ['See me after class.', 'That WILL be on the midterm.', 'There goes the curve.'],
-    duck: ['I’m doing great!', 'No stress! None! Zero!', 'Just a light 22 units.'],
-    fan: ['BEAT CAL!', 'The band is on the field!', 'Protect the Axe!'],
-    thief: ['Who locks a bike in motion?', 'I thought it was abandoned!'],
-    rider: ['On your lefffft!', 'That’s my third bike this week.', 'I had the right of way!'],
-  }
-  const events = {
-    class: 'Class just ended. All of CS 106A.',
-    tour: 'Admit Weekend! Parents everywhere.',
-    finals: 'Finals week. Everyone’s late.',
-    theft: 'Bike theft! Outrun the thief.',
-    fountain: 'Fountain hopping! Hit the water.',
-    big: 'Big Game! Beat Cal!',
-  }
+  const events = ['class', 'tour', 'finals', 'theft', 'fountain', 'big']
   function init(g) {
     g.event = null
     g.nextEvent = rand(20, 40)
-    g.crowd = { packAt: 0.6, sayAt: 0, events: [], last: null, confettiAt: 0 }
+    g.crowd = { packAt: 0.6, events: [], last: null, confettiAt: 0 }
   }
 
   // spawn() also recycles launched actors with Object.assign. Always clear
@@ -43,11 +24,6 @@ const Crowds = (() => {
     return b
   }
 
-  function speak(g, role) {
-    if (!dialogue[role] || g.elapsed < g.crowd.sayAt) return
-    g.crowd.sayAt = g.elapsed + rand(2.7, 4.5)
-    Mayhem.say(g, '“' + pick(dialogue[role]) + '”', 1)
-  }
   function hit(g, b) {
     if (b.group && !b.group.disrupted) {
       b.group.disrupted = true
@@ -56,7 +32,6 @@ const Crowds = (() => {
     if (b.role === 'professor') {
       for (let i = 0; i < 10; i++) effect(b.x, b.y, 'paper', rand(-4, 4), rand(-4, 4), rand(0.8, 1.6))
     }
-    speak(g, b.role)
   }
 
   function move(g, b, speed, d, dt) {
@@ -72,7 +47,6 @@ const Crowds = (() => {
       const pitch = Math.atan2(g.player.y - b.y, g.player.x - b.x)
       b.angle += clamp(diff(pitch, b.angle), -dt * 4, dt * 4)
       speed = 4.75
-      if (d < 6) speak(g, 'founder')
     }
     // Once someone has signaled, stick to that path through the crossing.
     if (!b.signal && b.role === 'freshman') b.angle += Math.sin(4.1 * g.elapsed + b.id) * 2.15 * dt
@@ -155,26 +129,15 @@ const Crowds = (() => {
     }
   }
 
-  function swarm(g, count = 9) {
-    for (let i = 0; i < count; i++) {
-      const b = g.people.find(
-        (b) => b.bike && !b.angry && b.air <= 0 && Math.hypot(b.x - g.player.x, b.y - g.player.y) > 20,
-      )
-      if (!b) break
-      Object.assign(b, spawn(true, true))
-      b.angle = Math.atan2(g.player.y - b.y, g.player.x - b.x)
-    }
-  }
   function begin(g) {
     const c = g.crowd
-    if (!c.events.length) c.events = Object.keys(events)
+    if (!c.events.length) c.events = events.slice()
     const type = pick(c.events.filter((t) => t !== c.last))
     c.events.splice(c.events.indexOf(type), 1)
     c.last = type
     c.packAt = g.elapsed
     g.event = { type, until: g.elapsed + 12 }
     g.nextEvent = g.elapsed + rand(20, 40)
-    Mayhem.say(g, events[type], 3)
     if (type === 'theft') {
       const b = g.people.find(
         (b) => b.bike && b.air <= 0 && Math.hypot(b.x - g.player.x, b.y - g.player.y) > 16,
@@ -185,7 +148,6 @@ const Crowds = (() => {
       if (b) Object.assign(b, thief)
       else if (g.people.length < 112) g.people.push(thief)
     }
-    bell()
   }
 
   function tick(g) {
@@ -232,5 +194,5 @@ const Crowds = (() => {
     }
   }
 
-  return { init, tick, person, move, hit, swarm }
+  return { init, tick, person, move, hit }
 })()

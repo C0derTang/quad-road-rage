@@ -264,9 +264,7 @@ function start(mode = 'free', place = Campus.landmarks[0], replayLessons = false
 function relocate(x, y, angle) {
   const g = game
   if (g.player.bike) {
-    g.bus = null
     g.power = null
-    g.meltdown = 0
   }
   g.player = {
     skin: Mayhem.equipped(),
@@ -698,7 +696,7 @@ function drive(dt) {
 }
 function effect(x, y, type, vx, vy, life, text = '', color = gold) {
   // One popup per kind. Bank a burst of hits into a single rising number.
-  if (['points', 'word', 'bang'].includes(type)) {
+  if (['points', 'bang'].includes(type)) {
     const previous = game.effects.findIndex((e) => e.type === type)
     if (previous >= 0) {
       const [old] = game.effects.splice(previous, 1)
@@ -748,11 +746,9 @@ function hit(b, dx, dy) {
   effect(b.x, b.y, pick(['hat', 'bag']), -b.spin * 4, 3, 0.85)
   if (b.bike) effect(b.x, b.y, 'wheel', b.spin * 5, 3, 0.73)
   effect(b.x, b.y, 'points', 0, 0, 0.77, '+' + points)
-  Mayhem.hit(g, b, drift)
+  if (b.bike) g.stats.bikers++
+  Replay.mark(g, g.combo + (drift ? 2 : 0))
   Crowds.hit(g, b)
-  if (drift) effect(b.x, b.y, 'word', 0, 0, 0.62, 'DRIFT!')
-  else if (g.combo % 3 === 0 || g.combo === 1)
-    effect(b.x, b.y, 'word', 0, 0, 0.48, pick(['BONK!', 'POW!', 'WHAM!']))
 }
 // Predict closest approach and commit to a dodge or maintain course.
 // A nearby crossing can trigger a spatial bell or shoe squeak.
@@ -885,7 +881,7 @@ function updateNPC(b, dt) {
     b.turn = 1.6
   }
   if (p.lift > 2.1) return
-  const radius = (b.bike ? 1.52 : 1.28) + (p.giant ? 0.65 : 0)
+  const radius = b.bike ? 1.52 : 1.28
   if (d < radius) {
     if (p.speed > 3.6 && p.stun <= 0 && (!b.angry || toward < 0)) {
       hit(b, -x, -y)
@@ -899,7 +895,6 @@ function updateNPC(b, dt) {
       g.combo = 0
       g.shake = 7
       tone(200, 61, 0.38, 0.28, 'sawtooth')
-      effect(b.x, b.y, 'word', 0, 0, 0.65, b.role === 'thief' ? 'YOINK!' : 'BUSTED!')
       Object.assign(b, spawn(true))
       return
     }
@@ -917,7 +912,7 @@ function updateNPC(b, dt) {
       g.near++
       if (g.chain > 0) g.chain = Math.min(CHAIN, g.chain + 0.5)
       g.score += 25
-      effect(b.x, b.y, 'points', 0, 0, 0.65, 'CLOSE! +25', '#7ffffd')
+      effect(b.x, b.y, 'points', 0, 0, 0.65, '+25', '#7ffffd')
       tone(420, 1060, 0.16, 0.12)
     }
   }
@@ -953,7 +948,7 @@ function update(dt) {
   if (Math.hypot(g.player.x - g.originX, g.player.y - g.originY) > 25) refreshLanes()
   if (g.started) {
     Crowds.tick(g, dt)
-    Mayhem.tick(g, dt)
+    Mayhem.tick(g)
   }
   let chasing = 0
   for (let b of g.people) {
@@ -1035,7 +1030,7 @@ function render() {
   ctx.clearRect(0, 0, W, H)
   Guide.radar(g)
   for (const e of g.effects) {
-    if (!['points', 'word', 'alarm', 'bang'].includes(e.type)) continue
+    if (!['points', 'bang'].includes(e.type)) continue
     if (!e.screen) e.screen = World.project(e.x, 1.8, e.y)
     if (!e.screen) continue
     const [x, y] = e.screen,
@@ -1054,9 +1049,7 @@ function render() {
       ctx.strokeStyle = '#fa5624'
       ctx.lineWidth = 6
       ctx.stroke()
-    } else if (e.type === 'word')
-      label(e.text, clamp(x + 98, 78, W - 78), y - 92 + 31 * k, 25, 'white', -0.14)
-    else label(e.text, clamp(x - 86, 80, W - 80), y - 90 + 55 * k, 20 + 5 * k, e.color, -0.06)
+    } else label(e.text, clamp(x - 86, 80, W - 80), y - 90 + 55 * k, 20 + 5 * k, e.color, -0.06)
     ctx.globalAlpha = 1
   }
   if (p.speed > 20) {
@@ -1071,18 +1064,7 @@ function render() {
       ctx.stroke()
     }
   }
-  if (g.combo >= 2 && g.chain > 0 && (!g.coach || W >= H)) {
-    label(
-      g.combo + '× COMBO',
-      W / 2,
-      H * (g.track ? 0.246 : 0.21),
-      21 + Math.max(0, g.chain - 2.76) * 47,
-      gold,
-      -0.08,
-    )
-  }
   if (g.track) raceGuide(g)
-  else Mayhem.overlay(g)
   if (state === 'play' && g.started) Replay.sample(g)
 }
 let last = 0
@@ -1093,7 +1075,7 @@ function frame(now) {
   if (state === 'play') {
     const wallSeconds = Math.max(0, (now - previous) * 0.001)
     if (game.track && game.started) game.race += wallSeconds
-    let remaining = game.slow > 0 ? dt * 0.47 : dt
+    let remaining = dt
     if (game.freeze > 0) {
       const stopped = Math.min(game.freeze, dt)
       game.freeze -= stopped
@@ -1157,6 +1139,10 @@ window.addEventListener('keydown', (e) => {
     return
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
+  if (e.code === 'KeyG') {
+    Club.open('bikes', state === 'play')
+    return
+  }
   if (e.code === 'KeyB' && ['play', 'paused', 'over'].includes(state)) {
     pause()
     Club.open('report')

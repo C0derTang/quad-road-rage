@@ -30,11 +30,12 @@ async function check() {
       await page.click('#home')
     }
     assert.equal(await page.textContent('#startLabel'), 'Free Ride')
-    assert.deepEqual(await page.locator('nav button').allTextContents(), [
-      'Late to Class',
-      'Tutorial',
-      'Campus Map',
-    ])
+    assert.deepEqual(
+      await page
+        .locator('nav button')
+        .evaluateAll((buttons) => buttons.map((b) => b.textContent.trim())),
+      ['Late to Class', 'Garage', 'Tutorial', 'Campus Map'],
+    )
     const tip = (id) =>
       page.waitForFunction((id) => document.body.dataset.tip === id, id, { timeout: 6000 })
     const sameRide = () =>

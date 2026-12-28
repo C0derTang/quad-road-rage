@@ -126,6 +126,7 @@ async function check() {
         game.elapsed = game.nextEvent
         Crowds.tick(game, 0.01)
         events.add(game.event.type)
+        check(!game.notice, 'Unexpected event announcement')
         if (game.event.type === 'theft') {
           check(
             game.people.some((b) => b.role === 'thief' && b.angry),
@@ -143,8 +144,7 @@ async function check() {
       Crowds.tick(game, 0.01)
       check(!game.event && !game.ramps.length && !game.pickups.length, 'Free Ride extras in race')
 
-      // Feed a line of pedestrians into the normal hit test. Reserve enough
-      // distant cyclists for the swarm without any random riders in the lane.
+      // Long chains affect score without triggering special effects or banners.
       const chain = runUp(0, 0)
       const group = { disrupted: false }
       for (let i = 0; i < 15; i++) {
@@ -167,18 +167,18 @@ async function check() {
             chain.effects.some((e) => e.type === 'paper'),
             'No flying papers',
           )
-        if (n === 5)
-          check(
-            chain.effects.some((e) => e.type === 'fire'),
-            'No tire flames',
-          )
-        if (n === 10) check(chain.player.giant, 'Wheels did not grow')
-        if (n === 15) check(chain.slow > 0 && chain.slam > 0, 'No cinematic hit')
-        if (n === 20) check(chain.people.filter((b) => b.angry).length > 5, 'No swarm')
-        if (n === 30) check(chain.bus, 'No Marguerite')
+        check(
+          !chain.effects.some((e) => e.type === 'fire' || e.type === 'word'),
+          'Unexpected hit effect',
+        )
+        check(
+          !chain.notice && !chain.bus && !chain.meltdown && !chain.slow && !chain.player.giant,
+          'Unexpected combo reward',
+        )
+        check(chain.people.filter((b) => b.angry).length <= 5, 'Unexpected cyclist swarm')
         if (n % 5 === 0) render()
       }
-      check(chain.maxCombo === 50 && chain.meltdown > 0, 'No meltdown at 50')
+      check(chain.maxCombo === 50 && chain.score >= 127500, 'Score multiplier lost')
       check(chain.stats.bikers === 1 && chain.stats.tours === 1, 'Report double counted a group')
       check(Mayhem.bikes()[1].unlocked && Mayhem.bikes()[2].unlocked, 'Garage unlocks missing')
       for (let i = 0; i < 4; i++) {
@@ -186,19 +186,6 @@ async function check() {
         check(chain.player.skin === i, 'Could not equip bike ' + i)
         render()
       }
-      chain.people.length = 0
-      const bus = { ...chain.bus }
-      const score = chain.score
-      chain.bus.until = chain.elapsed
-      advance(1)
-      check(!chain.bus && chain.stats.buses === 1 && chain.score > score, 'No bus evasion bonus')
-      chain.bus = { ...bus, x: chain.player.x, y: chain.player.y, grace: 0 }
-      advance(1)
-      check(
-        !chain.bus && !chain.combo && chain.player.stun > 0 && chain.stats.buses === 1,
-        'Bus collision failed',
-      )
-
       // Same controls, same challenge, two different render cadences. Camera
       // shake and other visual randomness must not disturb the crowd seed.
       const daily = (redraw) => {

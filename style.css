@@ -592,6 +592,7 @@ nav {
   margin-top: 2.5vh;
 }
 nav button.panel {
+  width: 11em;
   justify-content: center;
   height: 2.35em;
   white-space: nowrap;
@@ -1097,9 +1098,20 @@ body:not([data-state='play']) #osm {
 }
 
 #late {
-  grid-column: 1 / -1;
-  width: auto;
   color: var(--yellow);
+}
+#garage,
+#pauseGarage {
+  color: #83f5ec;
+}
+#garage svg,
+#pauseGarage svg {
+  width: 1.85em;
+  height: 1.35em;
+}
+#garage:hover,
+#pauseGarage:hover {
+  color: white;
 }
 #travel:disabled {
   opacity: 0.5;

@@ -7,8 +7,7 @@ const Props = (() => {
   const ink = '#211c36',
     chrome = '#c2d0df',
     white = '#fff9e9',
-    yellow = '#ffe130',
-    red = '#c0112c'
+    yellow = '#ffe130'
   const sides = [-1, 1]
 
   function place({ frame, setDatum }, item, height = 0, roll = 0) {
@@ -134,80 +133,6 @@ const Props = (() => {
     model('pole', '#654000', 0, 0.65, 0, 0.096, 0.11, 0.096)
   }
 
-  // Dot-matrix destination board. The tiny glyphs use the bus's existing
-  // instance batch so a second texture or a DOM overlay isn't necessary.
-  const letters = {
-    M: [17, 27, 21, 17, 17],
-    A: [2, 5, 7, 5, 5],
-    R: [6, 5, 6, 5, 5],
-    G: [7, 4, 5, 5, 7],
-    U: [5, 5, 5, 5, 7],
-    E: [7, 4, 6, 4, 7],
-    I: [7, 2, 2, 2, 7],
-    T: [7, 2, 2, 2, 2],
-  }
-  const leds = []
-  let start = -20
-  for (const letter of 'MARGUERITE') {
-    const width = letter === 'M' ? 5 : 3
-    letters[letter].forEach((row, y) => {
-      for (let x = 0; x < width; x++)
-        if (row & (1 << (width - x - 1))) leds.push([(start + x) * 0.056, 3.14 - y * 0.066])
-    })
-    start += width + 1
-  }
-
-  function shuttle({ model, limb }, t) {
-    const glass = '#234362'
-    model('box', white, 0, 1.83, 0, 2.6, 2.84, 7.94)
-    model('box', ink, 0, 2.41, 0, 2.64, 1.63, 7.97)
-    model('box', red, 0, 1.1, 0, 2.66, 0.84, 7.98)
-    model('box', '#ff6251', 0, 1.46, 0, 2.67, 0.07, 7.99)
-    model('box', white, 0, 3.27, 0, 2.64, 0.11, 8.0)
-    model('box', chrome, 0, 3.48, -0.73, 1.9, 0.33, 4.35)
-    for (const z of [-1.74, 0.29]) {
-      model('pole', ink, 0, 3.65, z, 1.52, 0.04, 1.52)
-      for (let i = 0; i < 5; i++) model('box', chrome, 0, 3.68, z, 1.56, 0.027, 0.05, 0, i * 0.63)
-    }
-    for (const s of sides) {
-      model('box', ink, 0, 0.52, s * 3.91, 2.71, 0.31, 0.28)
-      model('box', glass, 0, 2.245, s * 3.99, 2.48, 1.21, 0.025)
-      model('box', '#649cba', 0, 2.21, s * 4.01, 0.052, 1.24, 0.015)
-      for (const [x, y] of leds) model('box', '#ffbf31', s * x, y, s * 4, 0.047, 0.056, 0.024)
-      model('box', white, 0, 0.88, s * 4.0, 0.58, 0.24, 0.045)
-      for (let i = 0; i < 6; i++) {
-        const z = -3.3 + 1.32 * i
-        model('box', glass, s * 1.322, 2.395, z, 0.027, 1.43, 1.18)
-        model('box', '#527699', s * 1.337, 2.83, z, 0.015, 0.23, 1.18)
-      }
-      for (const z of [-2.54, 2.54]) {
-        model('pole', ink, s * 1.16, 0.575, z, 1.15, 0.48, 1.15, 0, 0, Math.PI / 2)
-        model('pole', chrome, s * 1.41, 0.575, z, 0.7, 0.05, 0.7, 0, 0, Math.PI / 2)
-        model('pole', '#67798b', s * 1.44, 0.575, z, 0.35, 0.062, 0.35, 0, 0, Math.PI / 2)
-      }
-      model('box', ink, s * 1.34, 1.81, 0.64, 0.045, 2.74, 1.47)
-      for (const door of sides)
-        model('box', glass, s * 1.38, 2.05, 0.64 + door * 0.34, 0.032, 1.97, 0.57)
-      model('box', white, s * 1.02, 1.04, 4.02, 0.4, 0.26, 0.07)
-      model(
-        'box',
-        Math.sin(t * 11) * s > 0 ? '#ffe334' : '#dc501f',
-        s * 1.04,
-        1.29,
-        4.03,
-        0.36,
-        0.15,
-        0.08,
-      )
-      model('box', '#ff3814', s * 1.08, 0.91, -4.02, 0.22, 0.62, 0.079)
-      limb(ink, s * 1.24, 2.66, 3.64, s * 1.61, 2.66, 4.02, 0.1)
-      model('box', ink, s * 1.61, 2.47, 4.02, 0.18, 0.55, 0.19)
-      // Paired windshield wipers frown at the rider.
-      limb(ink, s * 1.1, 2.48, 4.05, s * 0.1, 1.94, 4.05, 0.09)
-    }
-    for (let i = 0; i < 5; i++) model('box', ink, 0, 0.84 + i * 0.11, -4.04, 1.42, 0.065, 0.02)
-  }
-
   function draw(g, api) {
     const { part, box, setDatum } = api
     const near = (p, r) => (p.x - g.player.x) ** 2 + (p.y - g.player.y) ** 2 < r * r
@@ -217,10 +142,6 @@ const Props = (() => {
       for (let i = -1; i <= 1; i++)
         part('ring', '#586778', p.x + 0.64 * i, 0.44, p.y, 1, 1, 1, 0, Math.PI / 2)
       box('#42344a', p.x, 0.1, p.y, 1.8, 0.16, 0.15)
-    }
-    if (g.bus) {
-      place(api, g.bus)
-      shuttle(api, t)
     }
     for (const r of g.ramps || [])
       if (near(r, 115)) {

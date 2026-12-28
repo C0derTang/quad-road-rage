@@ -679,44 +679,16 @@ const World = (() => {
     pointB.set(u, v, w).applyMatrix4(frame.matrix)
     beam(c, pointA.x, pointA.y, pointA.z, pointB.x, pointB.y, pointB.z, r)
   }
-  function wheel(z, phase, detail, size, road, flame) {
-    const rim = flame ? '#ff7812' : road ? '#fbbc28' : '#c4d0df'
-    model('ring', ink, 0, 0.465, z, 0.94 * size, 0.94 * size, road ? 0.86 : 1.35 * size, 0, Math.PI / 2)
+  function wheel(z, phase, detail, road) {
+    const rim = road ? '#fbbc28' : '#c4d0df'
+    model('ring', ink, 0, 0.465, z, 0.94, 0.94, road ? 0.86 : 1.35, 0, Math.PI / 2)
     if (!detail) return
-    model(
-      'ring',
-      rim,
-      0,
-      0.465,
-      z,
-      0.805 * size,
-      0.805 * size,
-      (road || flame ? 1.18 : 0.42) * size,
-      0,
-      Math.PI / 2,
-    )
+    model('ring', rim, 0, 0.465, z, 0.805, 0.805, road ? 1.18 : 0.42, 0, Math.PI / 2)
     for (let j = 0; j < 5; j++) {
-      const rot = (phase * 1.7) / size + (j * Math.PI) / 5
-      model('box', road ? ink : '#b6bdc9', 0, 0.465, z, road ? 0.052 : 0.023, 0.77 * size, 0.018, rot)
+      const rot = phase * 1.7 + (j * Math.PI) / 5
+      model('box', road ? ink : '#b6bdc9', 0, 0.465, z, road ? 0.052 : 0.023, 0.77, 0.018, rot)
     }
     limb('#5f7288', -0.108, 0.465, z, 0.108, 0.465, z, 0.086)
-    if (flame) {
-      for (let i = 0; i < 8; i++) {
-        const t = (phase * 1.7) / size + (i * Math.PI) / 4
-        const r = 0.49 * size
-        model(
-          'cone',
-          i % 2 ? '#ff5d0c' : '#ffbf18',
-          0,
-          0.465 + r * Math.cos(t),
-          z + r * Math.sin(t),
-          0.16,
-          0.31 * size,
-          0.22,
-          t - 0.52,
-        )
-      }
-    }
   }
   function passenger(phase) {
     // The tandem's second rider is a conspicuously unhelpful rubber duck.
@@ -743,21 +715,21 @@ const World = (() => {
       )
     }
   }
-  function bicycle(skin, phase, jersey, detail, size, flame) {
+  function bicycle(skin, phase, jersey, detail) {
     const tandem = skin === 2,
       road = skin === 1,
       rusty = skin === 0
     const paint = road ? '#16f0da' : tandem ? '#ffbe1d' : rusty ? '#a7491c' : jersey
-    const rear = -0.68 * size - (tandem ? 1.15 : 0)
+    const rear = -0.68 - (tandem ? 1.15 : 0)
     const seat = tandem ? -1.26 : -0.21
-    const fork = skin === 3 ? 0 : 0.68 * size
-    wheel(fork, phase, detail, size, road, flame)
+    const fork = skin === 3 ? 0 : 0.68
+    wheel(fork, phase, detail, road)
     if (skin === 3) {
       for (const s of [-1, 1]) limb('#b15aff', s * 0.12, 0.465, 0, s * 0.055, 1.08, -0.12, 0.075)
       model('box', ink, 0, 1.08, -0.12, 0.28, 0.1, 0.37)
       return
     }
-    wheel(rear, phase, detail, size, road, flame)
+    wheel(rear, phase, detail, road)
     for (const s of [-1, 1]) {
       limb(paint, s * 0.095, 0.46, rear, s * 0.06, 1.08, seat, 0.064)
       limb(paint, s * 0.095, 0.46, rear, s * 0.06, 0.45, 0, 0.06)
@@ -789,7 +761,7 @@ const World = (() => {
   }
 
   const costumes = { professor: '#5e4841', premed: white, founder: '#173155', thief: ink }
-  function actor(b, detail, flame = false) {
+  function actor(b, detail) {
     const { id, x, y, angle, step, air, role } = b
     datum = Relief.height(x, y)
     const skin = skins[id],
@@ -806,12 +778,11 @@ const World = (() => {
       air > 0
         ? air * 5
         : (b.pitch || 0) - (b.grade || 0) - (b.wheelie || 0) - 0.18 * Math.sin(hop * 2 * Math.PI)
-    const size = b.giant ? 1.76 : 1
     frame.rotation.set(pitch - (b.flip || 0), Math.PI / 2 - angle, lean, 'YXZ')
     if (ride) {
       // Wheelies pivot at the rear axle. Flips pivot at the rider's center of mass.
-      const axle = b.skin === 2 ? 1.15 + 0.68 * size : b.skin === 3 ? 0 : 0.68 * size
-      frame.position.set(x, lift + Math.abs(Math.sin(pitch)) * axle + (size - 1) * 0.47, y)
+      const axle = b.skin === 2 ? 1.15 + 0.68 : b.skin === 3 ? 0 : 0.68
+      frame.position.set(x, lift + Math.abs(Math.sin(pitch)) * axle, y)
       if (b.flip) {
         frame.position.y += 1.16
         frame.position.add(V.set(0, -1.16, 0).applyQuaternion(frame.quaternion))
@@ -822,7 +793,7 @@ const World = (() => {
     }
     frame.updateMatrix()
     const a = ride ? 0.2 + (b.boosting ? 0.11 : 0) + (b.squash || 0) * 0.15 : 0
-    if (ride) bicycle(b.skin, phase, shirt, detail, size, flame)
+    if (ride) bicycle(b.skin, phase, shirt, detail)
     model('round', shirt, 0, h + 0.17, 0, 0.78, 0.95, 0.55, a)
     model('ball', skin, 0, h + 0.89, a, 0.69, 0.69, 0.68)
     model('round', hair, 0, h + 1.01, a - 0.055, 0.75, 0.62, 0.72)
@@ -1019,27 +990,12 @@ const World = (() => {
     g.camDist = Math.min(dist, (g.camDist || dist) + 0.13)
     // Keep camera shake independent from the seeded simulation.
     const shake = () => (Math.random() * 2 - 1) * g.shake * 0.013
-    const slam = g.high || g.orbit ? 0 : Math.sin((g.slam || 0) * Math.PI)
-    const rise = (p.lift || 0) * 0.58 + (p.giant ? 0.34 : 0)
-    // Boom up over the shuttle roof as it closes from behind. Weight this by
-    // lateral clearance so a bus passing to one side doesn't kick the camera.
-    let roof = 0
-    if (g.bus) {
-      const dx = x - g.bus.x,
-        dz = z - g.bus.y
-      const behind = dx * cos + dz * sin
-      const across = Math.abs(dx * sin - dz * cos)
-      roof =
-        clamp((6 - across) / 3, 0, 1) * clamp((16 - behind) / 7, 0, 1) * clamp((behind + 1) / 5, 0, 1)
-    }
-
+    const rise = (p.lift || 0) * 0.58
     cam.position.set(
       x - cos * g.camDist + shake(),
       base +
         3.65 +
-        roof * 5 +
-        rise -
-        slam * 1.05 +
+        rise +
         0.022 * p.speed -
         0.13 * p.squash +
         Math.max(0, 3.8 - g.camDist) * 0.72 +
@@ -1047,7 +1003,6 @@ const World = (() => {
       z - sin * g.camDist + shake(),
     )
     cam.fov = (cam.aspect < 0.95 ? 72 : 64) + p.fov * (g.high ? 0.45 : 1)
-    cam.fov -= slam * 8
     cam.updateProjectionMatrix()
     // Raise the sightline for distant landmarks without hiding the road at speed.
     const distance = Math.hypot(275 - x, -89 - z)
@@ -1058,11 +1013,7 @@ const World = (() => {
       clamp((distance - 54) / 35, 0, 1)
     cam.lookAt(
       x + cos * (g.camDist * 0.62),
-      base +
-        rise -
-        2.55 * roof +
-        slam * 0.88 +
-        Math.min(2.74 + lift * 3.1 * clamp(1 - p.speed / 18, 0, 1), g.camDist * 0.64),
+      base + rise + Math.min(2.74 + lift * 3.1 * clamp(1 - p.speed / 18, 0, 1), g.camDist * 0.64),
       z + sin * (g.camDist * 0.62),
     )
     const intro = g.high ? 0 : g.flyover
@@ -1080,7 +1031,7 @@ const World = (() => {
       clearView(x, z, base)
       cam.lookAt(x + cos * 5 * (1 - mix), base + 2.74 - mix * 1.84, z + sin * 5 * (1 - mix))
     }
-    cam.rotateZ(g.high || g.orbit ? 0 : -p.lean * 0.07 + slam * 0.105)
+    cam.rotateZ(g.high || g.orbit ? 0 : -p.lean * 0.07)
     scene.fog.far = g.high || g.orbit ? Math.max(590, g.range * 3.5) : 510
     Relief.visibility(cam.position.x, cam.position.z, scene.fog.far)
     sky.position.copy(cam.position)
@@ -1137,7 +1088,7 @@ const World = (() => {
     }
     Props.draw(g, { box, ball, part, pole, beam, frame, model, limb, setDatum: (v) => (datum = v) })
     datum = null
-    actor(p, true, g.combo >= 5)
+    actor(p, true)
     for (const b of g.people) {
       const dx = b.x - x,
         dz = b.y - z,
@@ -1166,20 +1117,6 @@ const World = (() => {
       } else if (e.type === 'smoke') {
         const size = 0.2 + 1.36 * Math.sin(Math.PI * k)
         ball('#e0dfd7', e.x, 0.16 + t * 1.27, e.y, size, size * 0.82, size)
-      } else if (e.type === 'fire') {
-        part(
-          'cone',
-          k > 0.58 ? '#ffb622' : '#f7370f',
-          e.x,
-          0.14 + 0.55 * k,
-          e.y,
-          0.42 * k,
-          1.3 * k,
-          0.42 * k,
-          e.spin * 0.04,
-          0,
-          0.28,
-        )
       } else if (e.type === 'splash') {
         const h = 0.74 + Math.sin(k * Math.PI) * (1.64 + e.spin * 0.16)
         ball('#76eeff', e.x, h, e.y, 0.28 * k, 0.58 * k, 0.28 * k)

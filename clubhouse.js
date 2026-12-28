@@ -1,7 +1,8 @@
 'use strict'
 
 const Club = (() => {
-  let page
+  let page,
+    returnToRide = false
   const status = (message) => {
     $('clubStatus').textContent = message
   }
@@ -146,16 +147,19 @@ const Club = (() => {
     }
     $('clubContent').scrollTop = 0
   }
-  function open(tab = 'bikes') {
+  function open(tab = 'bikes', quick = false) {
+    returnToRide = quick && state === 'play'
     if (state === 'play') pause()
     $('garageBest').textContent = digits(best)
     if (!$('club').open) $('club').showModal()
     show(tab)
   }
-  function close() {
+  function close(restore = true) {
     if (page === 'replay') Replay.close()
     page = null
     $('club').close()
+    if (restore && returnToRide && state === 'paused') resume()
+    returnToRide = false
   }
   async function copy(url) {
     try {
@@ -192,9 +196,9 @@ const Club = (() => {
     }
   }
   function init() {
-    $('best').onclick = () => open()
+    $('best').onclick = $('garage').onclick = $('pauseGarage').onclick = () => open()
     $('rideReport').onclick = () => open('report')
-    $('closeClub').onclick = close
+    $('closeClub').onclick = () => close()
     $('club').oncancel = (e) => {
       e.preventDefault()
       close()
@@ -208,11 +212,11 @@ const Club = (() => {
       else board()
     }
     $('rideDaily').onclick = () => {
-      close()
+      close(false)
       start('daily')
     }
     $('acceptRide').onclick = () => {
-      close()
+      close(false)
       Friends.accept()
     }
     $('copyChallenge').onclick = () => copy(Friends.link(game))
