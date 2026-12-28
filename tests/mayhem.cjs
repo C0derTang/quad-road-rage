@@ -194,6 +194,7 @@ async function check() {
         }
         updateNPC(b, 0.01)
         check(b.air > 0, 'Collision missed at ' + n)
+        check(chain.shake === 9, 'Hit failed to restore full camera shake')
         advance(1)
         if (n === 2)
           check(

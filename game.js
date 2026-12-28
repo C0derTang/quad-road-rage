@@ -717,7 +717,7 @@ function hit(b, dx, dy) {
   g.score += points
   g.heat = Math.min(100, g.heat + (b.bike ? 11 : 8))
   // Let the launched character carry the impact without interrupting the rider.
-  g.shake = Math.max(g.shake, 3)
+  g.shake = 9
   bonk()
   b.air = 1
   b.spin = pick([-1, 1])
