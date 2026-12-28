@@ -214,7 +214,7 @@ footer {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4vw;
+  gap: 3vw;
   background: #141931;
   border-top: var(--u) solid #080b21;
   box-shadow: inset 0 var(--u) #313c5c;
@@ -454,7 +454,7 @@ body:is([data-state='over'], [data-state='paused']) header {
   }
   header {
     inset: 2.5vh 4vw auto;
-    gap: 4vw;
+    gap: 3vw;
     font-size: 3.2vw;
   }
   #stats {
@@ -566,5 +566,438 @@ body:is([data-state='over'], [data-state='paused']) header {
   }
   #title {
     height: 100%;
+  }
+}
+#world {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#game {
+  pointer-events: none;
+}
+#branding {
+  transform: translate(-50%, -45%);
+  width: min(47vw, 62vh);
+}
+nav {
+  display: flex;
+  justify-content: center;
+  gap: 1.45em;
+  margin-top: 3.3vh;
+}
+nav button.panel {
+  height: 2.35em;
+  font-size: min(2.3vh, 1.95vw);
+  padding: 0 1.14em;
+}
+nav button:hover,
+#pauseMap:hover,
+#home:hover {
+  color: var(--yellow);
+}
+#pauseMap,
+#home,
+#switchView {
+  background: none;
+  color: #d7e2ff;
+}
+#switchView {
+  margin-top: 0.55em;
+}
+#home {
+  margin-top: 0;
+}
+#radar {
+  position: fixed;
+  bottom: 4vh;
+  right: 2.6vw;
+  display: grid;
+  justify-items: center;
+  border: 4px solid var(--ink);
+  border-radius: 5px;
+  background: var(--ink);
+  box-shadow: 0 4px #0004;
+  overflow: hidden;
+}
+#mini {
+  width: clamp(95px, 17vh, 180px);
+  aspect-ratio: 1;
+  display: block;
+}
+#place {
+  font-size: clamp(10px, 1.55vh, 17px);
+  padding: 0.6em 0.2em;
+  max-width: 11em;
+}
+#lesson {
+  position: fixed;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1em;
+  max-width: 54%;
+  width: 26em;
+  height: auto;
+  justify-content: space-between;
+  gap: 1em;
+  font-size: clamp(13px, 2.1vh, 23px);
+}
+#task {
+  line-height: 1.38;
+  margin-bottom: 0;
+}
+#skip,
+#travel {
+  color: var(--ink);
+  background: var(--yellow);
+  padding: 0.65em 0.8em;
+  box-shadow: 0 4px #df8726;
+}
+#mapPage {
+  position: fixed;
+  inset: 0;
+  background: #141932;
+  padding: 3vh 3vw;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 2vh;
+}
+#mapTop,
+#mapContent {
+  display: flex;
+  gap: 2vw;
+}
+#mapTop {
+  justify-content: space-between;
+  align-items: center;
+}
+#mapTop h2 {
+  font-size: 1.55em;
+}
+#mapPage button:not(#travel) {
+  background: #303a5d;
+  padding: 0.8em;
+  font-size: 0.9em;
+}
+#mapPage button:not(#travel):hover,
+#mapPage button.selected:not(#travel) {
+  background: #455586;
+  color: var(--yellow);
+}
+#mapContent {
+  flex: 1;
+  min-height: 0;
+}
+#chart {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: #202944;
+}
+#atlas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  cursor: crosshair;
+  touch-action: none;
+}
+#chart a {
+  font:
+    12px Arial,
+    sans-serif;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  background: #fff;
+  color: #182142;
+  padding: 5px;
+  text-transform: none;
+}
+#zoom {
+  display: flex;
+  position: absolute;
+  right: 1em;
+  bottom: 1em;
+  gap: 4px;
+}
+aside {
+  width: clamp(230px, 25vw, 405px);
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+}
+#search {
+  padding: 0.8em;
+  font: 16px system-ui;
+  border: none;
+  border-radius: 3px;
+  user-select: text;
+}
+#places {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  touch-action: pan-y;
+  flex: 1;
+}
+#places button {
+  text-align: left;
+  line-height: 1.35;
+}
+#choice {
+  display: grid;
+  gap: 1em;
+  background: #262e50;
+  padding: 1em;
+  font-size: 0.94em;
+  overflow-wrap: anywhere;
+}
+#choice b {
+  line-height: 1.3;
+}
+body:not([data-state='play']) :is(#lesson, #radar),
+body:not([data-mode='tutorial']) #lesson,
+body[data-mode='tutorial'] :is(#pauseMap, #radar),
+body:not([data-state='map']) #mapPage,
+body[data-state='map'] :is(#modal, header, footer),
+body[data-state='over'] :is(#pauseMap, #switchView) {
+  display: none;
+}
+body[data-mode='tutorial'] #timer,
+body[data-mode='free'] #timer {
+  font-size: 1em;
+  padding: 0 1em;
+  line-height: 2.65;
+  height: 2.6em;
+}
+@media (max-aspect-ratio: 1/1) {
+  #branding {
+    width: 56vw;
+    transform: translate(-50%, -45%);
+  }
+  nav button.panel {
+    font-size: 2.25vw;
+  }
+  #mapContent {
+    flex-direction: column;
+  }
+  aside {
+    width: 100%;
+    height: 33%;
+    gap: 0.55em;
+  }
+  #places {
+    flex-direction: row;
+    touch-action: pan-x;
+  }
+  #places button {
+    min-width: 9em;
+    text-align: center;
+  }
+  #choice {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.55em;
+  }
+  #lesson {
+    max-width: 88%;
+    width: 90vw;
+    bottom: 23%;
+  }
+  #mapPage {
+    font-size: 14px;
+  }
+}
+@media (max-aspect-ratio: 3/4) {
+  #branding {
+    width: min(78vw, 42vh);
+    transform: none;
+    left: 50%;
+    top: 10%;
+  }
+  #branding .action {
+    top: 73%;
+  }
+  nav {
+    position: fixed;
+    top: 83%;
+    left: 0;
+    right: 0;
+    margin-top: 1vh;
+  }
+  nav button.panel {
+    font-size: 3.75vw;
+  }
+  body[data-mode='tutorial'] #timer,
+  body[data-mode='free'] #timer {
+    font-size: 2.25vw;
+    padding: 0 0.4em;
+    line-height: 3.5;
+    height: 3.5em;
+  }
+}
+@media (pointer: coarse) {
+  #radar {
+    top: 16%;
+    height: max-content;
+    bottom: auto;
+    right: 3vw;
+  }
+  #mini {
+    width: clamp(72px, 12vh, 128px);
+  }
+  #place {
+    max-width: 8em;
+    font-size: 10px;
+  }
+  #lesson {
+    bottom: 25%;
+  }
+  #touch {
+    pointer-events: none;
+  }
+  #touch > * {
+    pointer-events: auto;
+  }
+}
+@media (max-height: 550px) {
+  #branding {
+    width: 58vh;
+  }
+  nav {
+    margin-top: 4vh;
+  }
+  nav button.panel {
+    font-size: 3.1vh;
+  }
+  #lesson {
+    max-width: 44%;
+    font-size: 12px;
+    bottom: 6%;
+  }
+  #radar {
+    top: 19%;
+  }
+  #mini {
+    width: 17vh;
+  }
+  #modal {
+    font-size: 3.35vh;
+  }
+  #mapPage {
+    font-size: 12px;
+  }
+  aside {
+    gap: 0.5em;
+  }
+}
+h1 {
+  position: relative;
+}
+#edition {
+  position: absolute;
+  right: 5%;
+  bottom: 4%;
+  font-size: min(5.2vh, 4.2vw);
+  color: #fff;
+  background: #ee2e35;
+  box-shadow:
+    0 0.1em #97152d,
+    0 0 0 0.13em var(--ink),
+    0 0.16em 0 0.13em var(--ink);
+  text-shadow: 0 0.07em #a51434;
+  padding: 0.08em 0.22em;
+  transform: rotate(-11deg) skew(-9deg);
+}
+#unsupported {
+  position: fixed;
+  inset: auto 0 0;
+  background: var(--ink);
+  padding: 2em;
+  z-index: 10;
+  text-align: center;
+}
+#osm {
+  position: fixed;
+  bottom: 0.6vh;
+  right: 2.6vw;
+  background: #14142bbf;
+  color: white;
+  text-transform: none;
+  font:
+    11px Arial,
+    sans-serif;
+  text-decoration: none;
+  padding: 1px 4px;
+}
+body:not([data-state='play']) #osm,
+body[data-mode='tutorial'] #osm {
+  display: none;
+}
+@media (pointer: coarse) {
+  #osm {
+    top: calc(16% + clamp(72px, 12vh, 128px) + 41px);
+    bottom: auto;
+    right: 3vw;
+    font-size: 9px;
+  }
+}
+@media (max-height: 550px) and (pointer: coarse) {
+  #osm {
+    top: calc(36% + 35px);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #lesson {
+    top: 16%;
+    bottom: auto;
+    max-width: 78vw;
+    font-size: clamp(12px, 3.4vw, 16px);
+    gap: 0.55em;
+  }
+  #edition {
+    font-size: 6.25vw;
+  }
+  #places {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, minmax(32px, 1fr));
+    gap: 3px;
+  }
+  #places button {
+    width: 35vw;
+    font-size: 11px !important;
+    padding: 3px !important;
+  }
+}
+@media (max-width: 375px) {
+  #lesson {
+    top: 20%;
+  }
+  #choice {
+    font-size: 12px;
+  }
+}
+
+#switchView:hover {
+  color: var(--yellow);
+}
+#mapTop span {
+  font-size: 0.83em;
+  color: #c9d8fa;
+}
+@media (max-width: 740px) {
+  #mapTop span {
+    display: none;
+  }
+}
+@media (max-height: 550px) {
+  #modal {
+    font-size: 3.1vh;
   }
 }

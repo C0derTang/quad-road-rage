@@ -1,0 +1,1 @@
+[out:json][timeout:90][bbox:37.406,-122.191,37.447,-122.142];(rel[building];rel[type=multipolygon][leisure];rel[type=multipolygon][natural];rel[amenity=university];);out geom;

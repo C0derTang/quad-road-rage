@@ -1,7 +1,7 @@
 'use strict'
 const $ = (id) => document.getElementById(id)
 const canvas = $('game'),
-  ctx = canvas.getContext('2d', { alpha: false })
+  ctx = canvas.getContext('2d', { alpha: true })
 const keys = new Set()
 const TAU = Math.PI * 2,
   ROUND = 75,
@@ -96,8 +96,8 @@ function resize() {
   W = canvas.width = Math.round(innerWidth / scale)
   H = canvas.height = Math.round(innerHeight / scale)
   ctx.imageSmoothingEnabled = false
-  if (game) {
-    camera(1)
+  World.resize()
+  if (game && state !== 'title') {
     render()
   }
 }
@@ -108,25 +108,17 @@ function changeState(next) {
   $('pad').firstElementChild.style.transform = ''
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
 }
-function start() {
-  last = performance.now()
+function start(mode = 'round', place = Campus.landmarks[0]) {
   unlock()
-  Campus.init()
-  const player = {
-    x: 1100,
-    y: 393,
-    vx: 0,
-    vy: 0,
-    angle: 0,
-    step: 0,
-    id: 0,
-    bike: true,
-    boost: 1,
-    stun: 0,
-    speed: 0,
+  if (!$('world').getContext('webgl2', { antialias: true })) {
+    $('unsupported').hidden = false
+    return
   }
+  World.init()
+  document.body.dataset.mode = mode
   game = {
-    player,
+    mode,
+    player: {},
     people: [],
     effects: [],
     marks: [],
@@ -143,27 +135,141 @@ function start() {
     shake: 0,
     freeze: 0,
     bell: 0,
-    camX: 1100,
-    camY: 393,
     skid: 0,
     spawn: 0,
+    lesson: 0,
+    lessonTime: 0,
   }
-  for (let i = 0; i < 92; i++) game.people.push(spawn(i % 4 === 0))
-  // A clear first line through the plaza.
-  for (let s of [-1, 1])
-    for (let i = 1; i <= 3; i++) {
-      let b = game.people[(s === 1 ? 0 : 3) + i]
-      b.x = 1100 + s * i * 121
-      b.y = 393 + rand(-9, 9)
-      b.angle = s > 0 ? Math.PI : 0
-      b.phone = !b.bike
-      b.cool = 1
-    }
   changeState('play')
-  camera(1)
+  if (mode === 'tutorial') lesson(0)
+  else relocate(place.x, place.y, place.angle)
   hud()
   render()
+  last = performance.now()
   bell()
+}
+function relocate(x, y, angle) {
+  const g = game
+  g.player = {
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    angle,
+    step: 0,
+    id: 0,
+    bike: true,
+    boost: 1,
+    stun: 0,
+    speed: 0,
+    air: 0,
+    lean: 0,
+  }
+  g.people = []
+  g.view = angle
+  g.camDist = 0
+  g.combo = g.chain = g.freeze = g.shake = 0
+  g.marks = []
+  g.effects = []
+  refreshLanes()
+  if (g.mode === 'tutorial') return
+  for (let i = 0; i < 72; i++) g.people.push(spawn(i % 4 === 0))
+  if (Math.abs(x) < 2 && y === -21) {
+    for (let i = 0; i < 4; i++) {
+      const b = g.people[i]
+      b.x = rand(-0.4, 0.4)
+      b.y = y + 12 + i * 9
+      b.angle = -Math.PI / 2
+      b.cool = 4
+      b.speed = 1.3
+      b.phone = !b.bike
+    }
+  }
+}
+function refreshLanes() {
+  const g = game
+  g.originX = g.player.x
+  g.originY = g.player.y
+  g.lanes = Campus.localLanes(g.originX, g.originY, 115)
+}
+const touch = matchMedia('(pointer: coarse)').matches
+const lessons = [
+  ['Pedal', touch ? 'Push the stick up to ride forward.' : 'Hold W or ↑ to pedal forward.'],
+  ['Steer', touch ? 'Drag the stick left or right while riding.' : 'Hold W and steer with A or D.'],
+  ['Boost', touch ? 'Hold Boost for a burst of speed.' : 'Hold Shift to boost. The blue bar refills.'],
+  [
+    'Drift',
+    touch
+      ? 'Pedal, then hold Drift while moving.'
+      : 'Get moving, then hold Space to skid through a turn.',
+  ],
+  [
+    'Combo',
+    touch
+      ? 'Ride straight through two targets in 3 seconds.'
+      : 'Hold W. Hit two targets within 3 seconds.',
+  ],
+  ['Ready!', 'More chaos brings angry riders. Avoid being caught from behind.'],
+]
+function lesson(n) {
+  const g = game
+  g.lesson = n
+  g.lessonTime = 0
+  g.progress = 0
+  g.combo = 0
+  g.chain = 0
+  const [title, text] = lessons[n]
+  $('step').textContent = n === 5 ? title : n + 1 + '/5  ' + title
+  $('task').textContent = text
+  $('skip').textContent = n === 5 ? 'Start' : 'Skip'
+  if (n === 5) {
+    g.player.vx = g.player.vy = g.player.speed = 0
+    return
+  }
+  relocate(0, -22, Math.PI / 2)
+  if (n === 4) {
+    for (let i = 0; i < 3; i++) {
+      g.people.push({
+        ...spawn(false),
+        x: 0,
+        y: -11 + i * 10,
+        angle: Math.PI / 2,
+        speed: 0,
+        phone: true,
+        cool: 999,
+      })
+    }
+  }
+}
+function coach(dt) {
+  const g = game,
+    p = g.player
+  g.lessonTime += dt
+  if (g.lesson === 5) return
+  if (g.advance) {
+    g.advance -= dt
+    if (g.advance <= 0) {
+      g.advance = 0
+      lesson(g.lesson + 1)
+    }
+    return
+  }
+  const success = [
+    p.speed > 6 && p.pedaling,
+    p.speed > 4 && Math.abs(p.turn) > 0.22,
+    p.boosting,
+    p.braking && p.speed > 3,
+    g.combo >= 2,
+  ][g.lesson]
+  if (success) g.progress += dt
+  if (g.progress >= [0.36, 0.22, 0.33, 0.16, 0.005][g.lesson]) {
+    $('step').textContent = 'Nice!'
+    $('task').textContent = lessons[g.lesson][0] + ' complete'
+    g.advance = 0.58
+    bell()
+  } else if (Math.abs(p.x) > 32 || p.y > 26 || p.y < -32 || g.lessonTime > 14) {
+    lesson(g.lesson)
+  }
 }
 function pause() {
   if (state !== 'play') return
@@ -172,6 +278,7 @@ function pause() {
   changeState('paused')
 }
 function resume() {
+  last = performance.now()
   unlock()
   changeState('play')
 }
@@ -195,29 +302,30 @@ function finish() {
   tone(830, 180, 0.5, 0.3, 'triangle')
   changeState('over')
 }
-function camera(k) {
+function spawn(bike, angry = false, far = false) {
   const g = game,
     p = g.player
-  const target = (x, v, size, limit) =>
-    size > limit ? limit / 2 : clamp(x + v * 0.24, size / 2, limit - size / 2)
-  g.camX = approach(g.camX, target(p.x, p.vx, W, Campus.w), k)
-  g.camY = approach(g.camY, target(p.y - 47, p.vy, H, Campus.h), k)
-}
-function spawn(bike, angry = false) {
-  const p = game.player
   let x, y, angle
-  for (let i = 0; i < 50; i++) {
-    const [u, v, a, d] = pick(Campus.paths)
-    angle = Math.atan2(d - v, a - u) + (Math.random() < 0.5 ? Math.PI : 0)
-    x = approach(u, a, Math.random()) + rand(-39, 39)
-    y = approach(v, d, Math.random()) + rand(-37, 37)
+  for (let i = 0; i < 40; i++) {
+    const l = pick(g.lanes),
+      k = Math.random()
+    if (l) {
+      x = approach(l.x, l.u, k) + rand(-1.2, 1.2)
+      y = approach(l.y, l.v, k) + rand(-1.2, 1.2)
+      angle = l.angle + (Math.random() < 0.5 ? Math.PI : 0)
+    } else {
+      x = p.x + rand(-55, 55)
+      y = p.y + rand(-55, 55)
+      angle = rand(0, TAU)
+    }
     const dist = Math.hypot(x - p.x, y - p.y)
-    if (
-      dist > (angry ? 300 : 110) &&
-      (!angry || dist < 530) &&
-      game.people.every((b) => Math.abs(x - b.x) > 43 || Math.abs(y - b.y) > 36)
-    )
-      break
+    if (dist < (angry ? 22 : far ? 47 : 9) || dist > (angry ? 60 : 98) || !Campus.valid(x, y, 0.6))
+      continue
+    if (!g.people.some((b) => (x - b.x) ** 2 + (y - b.y) ** 2 < 4)) break
+  }
+  if (!Campus.valid(x, y, 0.5) || Math.hypot(x - p.x, y - p.y) > 125) {
+    const a = rand(0, TAU)
+    ;[x, y] = Campus.clearSpot(p.x + Math.cos(a) * 48, p.y + Math.sin(a) * 48)
   }
   const phone = !bike && Math.random() < 0.33
   return {
@@ -228,7 +336,7 @@ function spawn(bike, angry = false) {
     angry,
     phone,
     id: angry ? 8 : 1 + Math.floor(rand(0, 7)),
-    speed: bike ? rand(76, 124) : phone ? rand(15, 26) : rand(27, 46),
+    speed: bike ? rand(4, 7) : phone ? rand(0.85, 1.3) : rand(1.3, 2.2),
     step: rand(0, 4),
     cool: rand(0, 0.6),
     route: null,
@@ -240,88 +348,53 @@ function spawn(bike, angry = false) {
     turn: rand(1, 5),
   }
 }
-// Resolve a moving body against scenery in ellipse-local coordinates.
-function obstacles(b, r) {
-  let bumped = false
-  for (const o of Campus.blocks) {
-    const rx = o.rx + r,
-      ry = o.ry + r,
-      dx = b.x - o.x,
-      dy = b.y - o.y
-    if (Math.abs(dx) >= rx || Math.abs(dy) >= ry) continue
-    const d = Math.hypot(dx / rx, dy / ry)
-    if (d >= 1) continue
-    const nx = dx / (rx * rx),
-      ny = dy / (ry * ry),
-      len = Math.hypot(nx, ny) || 1
-    b.x = o.x + (d ? dx / d : rx)
-    b.y = o.y + (d ? dy / d : 0)
-    if (b === game.player) {
-      const v = (b.vx * nx + b.vy * ny) / len
-      if (v < 0) {
-        b.vx -= (1.43 * v * nx) / len
-        b.vy -= (1.43 * v * ny) / len
-        if (v < -190) {
-          game.shake = 4
-          tone(125, 45, 0.12, 0.25)
-        }
-      }
-    }
-    bumped = true
-  }
-  const x = clamp(b.x, r + 12, Campus.w - r - 12),
-    y = clamp(b.y, Campus.top + r + 9, Campus.h - r - 15)
-  if (x !== b.x || y !== b.y) {
-    if (b === game.player) {
-      if (x !== b.x) b.vx *= -0.52
-      if (y !== b.y) b.vy *= -0.52
-    }
-    b.x = x
-    b.y = y
-    bumped = true
-  }
-  return bumped
-}
+// The chase camera follows heading with a small lag. On a drift, heading
+// changes more quickly than momentum, letting the back wheel slide out.
 function drive(dt) {
   const g = game,
     p = g.player
-  let x =
-    Number(keys.has('KeyD') || keys.has('ArrowRight')) -
-    Number(keys.has('KeyA') || keys.has('ArrowLeft')) +
-    stickX
-  let y =
-    Number(keys.has('KeyS') || keys.has('ArrowDown')) -
-    Number(keys.has('KeyW') || keys.has('ArrowUp')) +
-    stickY
-  const moving = Math.hypot(x, y) > 0.12,
-    brake = keys.has('Space')
-  const boostHeld = keys.has('ShiftLeft') || keys.has('ShiftRight')
-  if (!boostHeld || p.boost > 0.32) p.empty = false
-  const boost = boostHeld && !p.empty && p.boost > 0 && !brake && p.stun <= 0
+  const turn = clamp(
+    +(keys.has('KeyD') || keys.has('ArrowRight')) - (keys.has('KeyA') || keys.has('ArrowLeft')) + stickX,
+    -1,
+    1,
+  )
+  const pedal = clamp(
+    +(keys.has('KeyW') || keys.has('ArrowUp')) - (keys.has('KeyS') || keys.has('ArrowDown')) - stickY,
+    -1,
+    1,
+  )
+  const brake = keys.has('Space'),
+    held = keys.has('ShiftLeft') || keys.has('ShiftRight')
+  if (!held || p.boost > 0.32) p.empty = false
+  const boost = held && !p.empty && p.boost > 0 && !brake && p.stun <= 0
   if (boost && !p.boosting) tone(90, 540, 0.44, 0.23, 'sawtooth')
-  p.boosting = boost
+  Object.assign(p, { pedaling: pedal > 0.15, braking: brake, turn, boosting: boost })
   p.boost = clamp(p.boost + dt * (boost ? -0.59 : 0.225), 0, 1)
   if (!p.boost) p.empty = true
   p.stun -= dt
-  const delta = moving ? diff(Math.atan2(y, x), p.angle) : 0
-  const turn = dt * (brake ? 14 : boost ? 7 : 10)
-  p.angle += p.speed < 32 ? delta : clamp(delta, -turn, turn)
+  p.angle += turn * dt * (brake ? 3.45 : boost ? 1.64 : 2.26)
+  p.lean = approach(
+    p.lean,
+    turn * Math.min(1, p.speed / 8) * (brake ? 0.5 : 0.31),
+    1 - Math.exp(-11 * dt),
+  )
+  g.view += diff(p.angle, g.view) * (1 - Math.exp(-10 * dt))
   const u = Math.cos(p.angle),
     v = Math.sin(p.angle)
-  const target = boost ? 550 : moving ? (brake ? 125 : 305) : 0
-  const grip = p.stun > 0 ? 0.8 : brake ? 1.65 : moving || boost ? 6.4 : 3.5
+  const target = boost ? 30 : pedal * (pedal < 0 ? 6 : brake ? 5 : 16.8)
+  const grip = p.stun > 0 ? 0.9 : brake ? 1.68 : pedal || boost ? 5 : 2.4
   const k = 1 - Math.exp(-grip * dt)
   p.vx = approach(p.vx, target * u, k)
   p.vy = approach(p.vy, target * v, k)
   p.x += p.vx * dt
   p.y += p.vy * dt
-  obstacles(p, 15)
+  Campus.resolve(p, 0.81)
   p.speed = Math.hypot(p.vx, p.vy)
-  p.step += p.speed * dt * 0.048
-  const skid = (brake && p.speed > 55) || Math.abs(p.vx * v - p.vy * u) > 150
+  p.step += p.speed * dt * 0.7
+  const skid = (brake && p.speed > 2.8) || Math.abs(p.vx * v - p.vy * u) > 7
   g.skid -= dt
-  const bx = p.x - u * 21,
-    by = p.y - v * 19
+  const bx = p.x - u * 0.68,
+    by = p.y - v * 0.68
   if (skid) {
     if (p.trail) g.marks.push({ x: p.trail.x, y: p.trail.y, bx, by, t: 3 })
     p.trail = { x: bx, y: by }
@@ -331,7 +404,7 @@ function drive(dt) {
     }
   } else p.trail = null
   if (boost || skid)
-    effect(bx, by, boost ? 'jet' : 'dust', -u * 75 + rand(-45, 45), -v * 75 + rand(-45, 45), 0.29)
+    effect(bx, by, boost ? 'jet' : 'dust', -u * 3 + rand(-1, 1), -v * 3 + rand(-1, 1), 0.29)
 }
 function effect(x, y, type, vx, vy, life, text = '', color = gold) {
   game.effects.push({ x, y, type, vx, vy, t: life, life, text, color, spin: rand(-9, 9) })
@@ -352,30 +425,30 @@ function hit(b, dx, dy) {
   b.air = 1
   b.spin = pick([-1, 1])
   const a = Math.atan2(p.vy + dy * 10, p.vx + dx * 10) + rand(-0.62, 0.62)
-  b.vx = Math.cos(a) * 265
-  b.vy = Math.sin(a) * 255
+  b.vx = Math.cos(a) * 12
+  b.vy = Math.sin(a) * 12
   p.vx *= 0.94
   p.vy *= 0.94
-  effect(b.x, b.y - 18, 'bang', 0, 0, 0.24)
+  effect(b.x, b.y, 'bang', 0, 0, 0.2)
   for (let i = 0; i < 15; i++) {
     const theta = (i * TAU) / 15,
-      s = rand(80, 285)
+      s = rand(4, 12)
     effect(
       b.x,
-      b.y - 13,
+      b.y,
       'spark',
       Math.cos(theta) * s,
       Math.sin(theta) * s,
       0.46,
       '',
-      pick([gold, '#ff4c32', 'white']),
+      pick([gold, '#ff4433', 'white']),
     )
   }
-  effect(b.x, b.y - 19, pick(['hat', 'bag']), -b.spin * 130, -276, 0.85)
-  if (b.bike) effect(b.x, b.y, 'wheel', b.spin * 160, -215, 0.73)
-  effect(b.x, b.y - 61, 'points', 0, -74, 0.84, '+' + points)
+  effect(b.x, b.y, pick(['hat', 'bag']), -b.spin * 4, 3, 0.85)
+  if (b.bike) effect(b.x, b.y, 'wheel', b.spin * 5, 3, 0.73)
+  effect(b.x, b.y, 'points', 0, 0, 0.77, '+' + points)
   if (g.combo % 3 === 0 || g.combo === 1)
-    effect(b.x, b.y - 82, 'word', -b.spin * 60, -56, 0.57, pick(['BONK!', 'POW!', 'WHAM!']))
+    effect(b.x, b.y, 'word', 0, 0, 0.48, pick(['BONK!', 'POW!', 'WHAM!']))
 }
 function updateNPC(b, dt) {
   const g = game,
@@ -384,8 +457,8 @@ function updateNPC(b, dt) {
     b.x += dt * b.vx
     b.y += dt * b.vy
     b.air -= dt * 1.15
-    b.step += dt * 13
-    if (b.air <= 0) Object.assign(b, spawn(b.bike))
+    b.step += dt * 9
+    if (b.air <= 0) Object.assign(b, spawn(b.bike, false, true))
     return
   }
   const x = p.x - b.x,
@@ -397,7 +470,7 @@ function updateNPC(b, dt) {
   b.scared -= dt
   b.dive -= dt
   let speed = b.speed
-  if (b.angry && g.level === 0 && d > 265) {
+  if (b.angry && g.level === 0 && d > 17) {
     b.angry = false
     b.id = 5
     b.angle = (Math.round(b.angle / (Math.PI / 2)) * Math.PI) / 2
@@ -405,25 +478,22 @@ function updateNPC(b, dt) {
   if (b.angry) {
     const a = Math.atan2(y + p.vy * 0.18, x + p.vx * 0.18)
     b.angle += clamp(diff(a, b.angle), -dt * 4.8, dt * 4.8)
-    speed = 155 + g.level * 16
+    speed = 9 + g.level * 1.05
   } else if (b.scared > 0) {
-    speed = b.bike ? 168 : b.dive > 0 ? 132 : 66
+    speed = b.bike ? 8.6 : b.dive > 0 ? 5.8 : 3.5
   } else {
     if (b.route != null) {
       b.angle = b.route
       b.route = null
     }
     if (b.turn <= 0) {
-      // Choose a perpendicular lane only at a crossing.
-      const vert = Math.abs(Math.sin(b.angle)) > 0.7
-      const lanes = vert ? [370, 760, 1490] : [578, 1622]
-      const lane = lanes.find((n) => Math.abs(n - (vert ? b.y : b.x)) < 18)
+      const lane = g.lanes.find((l) => Math.abs(l.x - b.x) < 1.2 && Math.abs(l.y - b.y) < 1.2)
       if (lane) {
-        b.angle = vert ? pick([0, Math.PI]) : ((b.y > 1000 ? -1 : 1) * Math.PI) / 2
+        b.angle = lane.angle
         b.turn = rand(2, 7)
       }
     }
-    if (b.cool <= 0 && d < (b.bike ? 154 : 102) && toward < -90) {
+    if (b.cool <= 0 && d < (b.bike ? 8 : 5.2) && toward < -4) {
       b.cool = 2.6
       if (b.bike && g.bell <= 0) {
         bell()
@@ -435,32 +505,32 @@ function updateNPC(b, dt) {
         b.angle = Math.atan2(p.vy, p.vx) + side * 1.35
         b.scared = b.bike ? 0.6 : 0.43
         if (!b.bike) b.dive = 0.43
-        effect(b.x, b.y - 49, 'alarm', 0, -16, 0.45, '!')
+        effect(b.x, b.y, 'alarm', 0, 0, 0.45, '!')
       }
     }
   }
   b.x += Math.cos(b.angle) * speed * dt
   b.y += Math.sin(b.angle) * speed * dt
-  b.step += dt * speed * 0.084
-  if (obstacles(b, 10)) {
+  b.step += dt * speed * (b.bike ? 0.76 : 2.85)
+  if (Campus.resolve(b, 0.44)) {
     b.angle += b.angry ? b.spin * 0.93 : Math.PI
     b.turn = 1.6
   }
-  const radius = b.bike ? 34 : 28
+  const radius = b.bike ? 1.52 : 1.28
   if (d < radius) {
-    if (p.speed > 72 && p.stun <= 0 && (!b.angry || toward < 0)) {
+    if (p.speed > 3.6 && p.stun <= 0 && (!b.angry || toward < 0)) {
       hit(b, -x, -y)
       return
     }
     if (b.angry && p.stun <= 0 && b.cool <= 0) {
-      p.vx = x * 9
-      p.vy = y * 9
+      p.vx = x * 8
+      p.vy = y * 8
       p.stun = 0.34
       g.chain = 0
       g.combo = 0
       g.shake = 7
       tone(200, 61, 0.38, 0.28, 'sawtooth')
-      effect(b.x, b.y - 75, 'word', 0, -54, 0.65, 'BUSTED!')
+      effect(b.x, b.y, 'word', 0, 0, 0.65, 'BUSTED!')
       Object.assign(b, spawn(true))
       return
     }
@@ -469,15 +539,15 @@ function updateNPC(b, dt) {
     b.angle = Math.atan2(-y, -x)
     b.scared = 0.45
     b.cool = 1.5
-  } else if (d < radius + 24 && p.speed > 192 && toward < 0 && b.cool < 2.7) {
+  } else if (d < radius + 1.18 && p.speed > 9 && toward < 0 && b.cool < 2.7) {
     b.close = true
-  } else if (b.close && d > radius + 26) {
+  } else if (b.close && d > radius + 1.29) {
     b.close = false
-    if (p.speed > 148) {
+    if (p.speed > 7) {
       g.near++
       g.score += 25
       p.boost = Math.min(1, p.boost + 0.15)
-      effect(b.x, b.y - 38, 'points', 0, -48, 0.65, 'CLOSE! +25', '#7ffffd')
+      effect(b.x, b.y, 'points', 0, 0, 0.65, 'CLOSE! +25', '#7ffffd')
       tone(420, 1060, 0.16, 0.12)
     }
   }
@@ -490,17 +560,26 @@ function update(dt) {
   if (!g.chain) g.combo = 0
   g.bell -= dt
   g.spawn -= dt
+  if (g.mode === 'tutorial' && g.lesson === 5) {
+    g.effects = []
+    g.people = []
+    return
+  }
   drive(dt)
+  if (Math.hypot(g.player.x - g.originX, g.player.y - g.originY) > 25) refreshLanes()
   let chasing = 0
   for (let b of g.people) {
+    if (g.mode !== 'tutorial' && Math.hypot(g.player.x - b.x, g.player.y - b.y) > 117)
+      Object.assign(b, spawn(b.bike, false, true))
     updateNPC(b, dt)
     if (b.angry && b.air <= 0) chasing++
   }
   g.heat = Math.max(0, g.heat - dt * (g.chain ? 0.9 : 3.7))
   g.level = Math.min(5, Math.floor(g.heat / 19))
-  if (chasing < g.level && g.spawn <= 0) {
+  if (g.mode === 'tutorial') coach(dt)
+  if (g.mode !== 'tutorial' && chasing < g.level && g.spawn <= 0) {
     const b = g.people.find(
-      (b) => b.bike && !b.angry && b.air <= 0 && Math.hypot(b.x - g.player.x, b.y - g.player.y) > 550,
+      (b) => b.bike && !b.angry && b.air <= 0 && Math.hypot(b.x - g.player.x, b.y - g.player.y) > 35,
     )
     if (b) {
       Object.assign(b, spawn(true, true))
@@ -513,11 +592,9 @@ function update(dt) {
     e.t -= dt
     e.x += dt * e.vx
     e.y += dt * e.vy
-    if (['bag', 'hat', 'wheel'].includes(e.type)) e.vy += dt * 840
   }
   g.effects = g.effects.filter((e) => e.t > 0)
   g.marks = g.marks.filter((m) => (m.t -= dt) > 0)
-  camera(1 - Math.exp(-7 * dt))
 }
 
 function hud() {
@@ -527,7 +604,12 @@ function hud() {
     score: digits(g.score),
     hits: String(g.hits),
     combo: Math.max(1, g.combo) + '×',
-    timer: Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'),
+    timer:
+      g.mode === 'tutorial'
+        ? 'Practice'
+        : g.mode === 'free'
+          ? 'Free ride'
+          : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'),
   })) {
     if ($(id).textContent !== value) $(id).textContent = value
   }
@@ -552,143 +634,75 @@ function label(text, x, y, size, color, angle = 0) {
   ctx.fillText(text, 0, 0)
   ctx.restore()
 }
-function drawEffect(e) {
-  const k = e.t / e.life
-  ctx.save()
-  ctx.translate(e.x, e.y)
-  ctx.globalAlpha = Math.min(k * 4, 1)
-  ctx.fillStyle = e.color
-  switch (e.type) {
-    case 'jet':
-    case 'dust':
-    case 'spark': {
-      const a = (e.type === 'spark' ? 8 : 19) * k
-      ctx.rotate(e.spin * k)
-      if (e.type === 'dust') {
-        ctx.fillStyle = '#fff3d3'
-        ctx.globalAlpha *= 0.65
-      }
-      if (e.type === 'jet') ctx.fillStyle = k > 0.55 ? '#b5ffff' : '#3edbff'
-      ctx.fillRect(-a / 2, -a / 2, a, a)
-      break
-    }
-    case 'bang':
-      ctx.beginPath()
-      for (let i = 0; i < 24; i++) {
-        const r = (i % 2 ? 56 : 26) * Math.sqrt(k),
-          a = (i * TAU) / 24
-        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r)
-      }
-      ctx.closePath()
-      ctx.strokeStyle = '#ff6236'
-      ctx.lineWidth = 7
-      ctx.stroke()
-      ctx.fill()
-      ctx.fillStyle = 'white'
-      ctx.fillRect(-13, -13, 26, 26)
-      break
-    case 'wheel':
-      ctx.rotate(k * e.spin)
-      ctx.strokeStyle = ink
-      ctx.lineWidth = 4
-      ctx.beginPath()
-      ctx.arc(0, 0, 12, 0, TAU)
-      ctx.moveTo(-12, 0)
-      ctx.lineTo(12, 0)
-      ctx.stroke()
-      break
-    case 'bag':
-    case 'hat':
-      ctx.rotate(k * e.spin)
-      ctx.fillStyle = ink
-      if (e.type === 'bag') {
-        ctx.fillRect(-10, -12, 20, 24)
-        ctx.fillStyle = '#bd6335'
-        ctx.fillRect(-8, -10, 16, 20)
-        ctx.fillStyle = gold
-        ctx.fillRect(-6, -1, 12, 6)
-      } else {
-        ctx.fillRect(-10, -9, 19, 12)
-        ctx.fillRect(-13, -2, 27, 6)
-        ctx.fillStyle = '#f02738'
-        ctx.fillRect(-8, -7, 15, 7)
-        ctx.fillRect(-11, 0, 23, 2)
-      }
-      break
-    case 'word':
-      label(e.text, 0, 0, 25, 'white', -0.16)
-      break
-    default:
-      label(e.text, 0, 0, 18 + 6 * k, e.color, -0.05)
-  }
-  ctx.restore()
-}
 function render() {
   const g = game,
     p = g.player
-  const sx = Math.round(g.camX - W / 2 + rand(-g.shake, g.shake)),
-    sy = Math.round(g.camY - H / 2 + rand(-g.shake, g.shake))
-  ctx.fillStyle = ink
-  ctx.fillRect(0, 0, W, H)
-  ctx.save()
-  ctx.translate(-sx, -sy)
-  ctx.drawImage(Campus.land, 0, 0)
-  ctx.strokeStyle = '#56283b'
-  ctx.lineWidth = 4
-  ctx.lineCap = 'round'
-  for (const m of g.marks) {
-    ctx.globalAlpha = m.t * 0.17
-    ctx.beginPath()
-    ctx.moveTo(m.x, m.y)
-    ctx.lineTo(m.bx, m.by)
-    ctx.stroke()
+  World.render(g)
+  ctx.clearRect(0, 0, W, H)
+  if (g.mode !== 'tutorial') Guide.radar(g)
+  for (let b of g.people) {
+    if (!b.angry || b.air > 0) continue
+    const point = World.project(b.x, 3, b.y)
+    if (point) label('!', ...point, 22, '#ff3b39')
   }
-  ctx.globalAlpha = 1
-  const visible = (b) => b.x > sx - 100 && b.y > sy - 80 && b.x < sx + W + 100 && b.y < sy + H + 165
-  const list = [...Campus.objects, ...g.people, p].filter(visible)
-  list.sort((a, b) => a.y - b.y)
-  for (const b of list) {
-    if (b.kind) {
-      ctx.globalAlpha =
-        b.y > p.y && b.y - p.y < (b.kind === 'palm' ? 157 : 68) && Math.abs(b.x - p.x) < 87 ? 0.48 : 1
-      Campus.draw(ctx, b, g.elapsed)
-      ctx.globalAlpha = 1
-    } else {
-      Sprites.draw(ctx, b, g.elapsed)
-      if (b.angry && b.air <= 0) label('!', b.x, b.y - 57, 19, '#ff3b39')
-    }
-  }
-  for (const e of g.effects) drawEffect(e)
-  if (p.speed > 370) {
-    ctx.strokeStyle = '#fffbdfc0'
-    ctx.lineWidth = 2
-    for (let i = 0; i < 20; i++) {
-      let x = sx + rand(0, W),
-        y = sy + rand(0, H)
-      if (Math.abs(x - p.x) + Math.abs(y - p.y) < 265) continue
+  for (const e of g.effects) {
+    if (!['points', 'word', 'alarm', 'bang'].includes(e.type)) continue
+    if (!e.screen) e.screen = World.project(e.x, 1.8, e.y)
+    if (!e.screen) continue
+    const [x, y] = e.screen,
+      k = e.t / e.life
+    ctx.globalAlpha = Math.min(1, k * 4)
+    if (e.type === 'bang') {
       ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.lineTo(x - p.vx * 0.096, y - p.vy * 0.096)
+      for (let i = 0; i < 24; i++) {
+        const r = (i % 2 ? 55 : 24) * Math.sqrt(k),
+          a = (i * TAU) / 24
+        ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r)
+      }
+      ctx.closePath()
+      ctx.fillStyle = gold
+      ctx.fill()
+      ctx.strokeStyle = '#fa5624'
+      ctx.lineWidth = 6
+      ctx.stroke()
+    } else if (e.type === 'word') label(e.text, x + 45, y - 92 + 31 * k, 29, 'white', -0.14)
+    else label(e.text, x - 34, y - 85 + 68 * k, 22 + 6 * k, e.color, -0.06)
+    ctx.globalAlpha = 1
+  }
+  if (p.speed > 20) {
+    ctx.strokeStyle = '#fffc'
+    ctx.lineWidth = 2
+    for (let i = 0; i < 23; i++) {
+      const a = rand(0, TAU),
+        r = rand(0.39, 0.61)
+      ctx.beginPath()
+      ctx.moveTo(W * (0.5 + r * Math.cos(a)), H * (0.5 + r * Math.sin(a)))
+      ctx.lineTo(W * (0.5 + (r + 0.12) * Math.cos(a)), H * (0.5 + (r + 0.12) * Math.sin(a)))
       ctx.stroke()
     }
   }
-  ctx.restore()
-  if (g.combo >= 2 && g.chain > 0) {
-    const pop = Math.max(0, g.chain - 2.76)
-    label(g.combo + '× COMBO', W / 2, H * 0.21, 24 + pop * 47, gold, -0.08)
+  if (g.combo >= 2 && g.chain > 0 && g.mode !== 'tutorial') {
+    label(g.combo + '× COMBO', W / 2, H * 0.21, 24 + Math.max(0, g.chain - 2.76) * 47, gold, -0.08)
   }
-  if (g.elapsed < 1.55) {
-    ctx.globalAlpha = clamp((1.55 - g.elapsed) * 3, 0, 1)
-    label('CHAIN HITS FOR POINTS!', W / 2, H * (W < H ? 0.59 : 0.78), Math.min(20, W / 18), gold)
+  if (g.elapsed < 2 && g.mode !== 'tutorial') {
+    ctx.globalAlpha = clamp((2 - g.elapsed) * 3, 0, 1)
+    label(
+      touch ? 'PUSH UP TO RIDE' : 'W TO PEDAL   A / D TO STEER',
+      W / 2,
+      H * 0.27,
+      Math.min(18, W / 21),
+      gold,
+    )
     ctx.globalAlpha = 1
   }
 }
 let last = 0
 function frame(now) {
+  const previous = last
   const dt = clamp((now - last) * 0.001, 0, 0.08)
   last = now
   if (state === 'play') {
-    game.time -= dt
+    if (game.mode === 'round') game.time -= Math.max(0, (now - previous) * 0.001)
     let remaining = dt
     if (game.freeze > 0) {
       const stopped = Math.min(game.freeze, dt)
@@ -714,12 +728,31 @@ function fullscreen() {
 document.querySelectorAll('button').forEach((btn) => btn.addEventListener('click', () => btn.blur()))
 if (!document.fullscreenEnabled) $('full').style.display = 'none'
 $('full').onclick = fullscreen
-$('start').onclick = start
+$('start').onclick = () => start()
+$('learn').onclick = () => start('tutorial')
+$('skip').onclick = () => start()
+$('explore').onclick = Guide.open
 $('sound').onclick = toggleSound
 $('pauseBtn').onclick = pause
 $('again').onclick = () => (state === 'paused' ? resume() : start())
+$('switchView').onclick = () => {
+  game.high = !game.high
+  resume()
+}
 $('home').onclick = () => changeState('title')
 window.addEventListener('keydown', (e) => {
+  if (state === 'map') {
+    if (e.code === 'Escape' || (e.code === 'Tab' && e.target.tagName !== 'INPUT')) {
+      e.preventDefault()
+      Guide.close()
+    }
+    return
+  }
+  if (e.code === 'Tab' && state === 'play' && game.mode !== 'tutorial') {
+    e.preventDefault()
+    if (!e.repeat) Guide.open()
+    return
+  }
   if (e.metaKey || e.altKey || e.ctrlKey) return
   if (
     e.target instanceof HTMLButtonElement &&
@@ -729,6 +762,9 @@ window.addEventListener('keydown', (e) => {
     return
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
+  if (e.code === 'KeyC' && state === 'play') {
+    game.high = !game.high
+  }
   if (e.code === 'KeyM') toggleSound()
   if (e.code === 'KeyF') fullscreen()
   if (e.code === 'KeyP' || e.code === 'Escape') {
@@ -737,7 +773,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Enter' || e.code === 'KeyR') {
     if (state === 'paused' && e.code === 'Enter') resume()
-    else if (state !== 'play' || e.code === 'KeyR') start()
+    else if ((state === 'play' || state === 'paused') && e.code === 'KeyR') start(game.mode)
+    else if (state !== 'play' || (game.mode === 'tutorial' && game.lesson === 5)) start()
   }
   if (state === 'play') keys.add(e.code)
 })
@@ -780,5 +817,5 @@ pad.onlostpointercapture = () => {
   pad.firstElementChild.style.transform = ''
 }
 resize()
-document.fonts.ready.then(() => Campus.init())
+
 requestAnimationFrame(frame)

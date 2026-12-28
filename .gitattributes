@@ -1,0 +1,3 @@
+# Generated data and bundled libraries
+data/map.js -diff linguist-generated
+vendor/three.js -diff linguist-vendored
