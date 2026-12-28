@@ -836,7 +836,7 @@ body[data-state='map'] :is(#modal, header, footer),
 body[data-state='over'] :is(#pauseMap, #switchView) {
   display: none;
 }
-body[data-mode='free'] #timer {
+body:is([data-mode='free'], [data-mode='daily']) #timer {
   font-size: 1em;
   padding: 0 1em;
   line-height: 2.65;
@@ -896,7 +896,7 @@ body[data-mode='free'] #timer {
   nav button.panel {
     font-size: 3.08vw;
   }
-  body[data-mode='free'] #timer {
+  body:is([data-mode='free'], [data-mode='daily']) #timer {
     font-size: 2.25vw;
     padding: 0 0.4em;
     line-height: 3.5;
@@ -992,7 +992,10 @@ h1 {
   cursor: progress;
 }
 @keyframes free-ride-pulse {
-  0%, 12%, 88%, 100% {
+  0%,
+  12%,
+  88%,
+  100% {
     scale: 1;
     filter: brightness(1) drop-shadow(0 0 0 transparent);
   }
@@ -1133,7 +1136,7 @@ body[data-mode='late'] #timer {
   }
 }
 
-body[data-state='play'][data-mode='free'] #timer {
+body[data-state='play']:is([data-mode='free'], [data-mode='daily']) #timer {
   width: max-content;
   max-width: 26vw;
   text-align: center;
@@ -1145,14 +1148,14 @@ body[data-state='play'][data-mode='free'] #timer {
   padding: 0 0.5em;
 }
 @media (max-aspect-ratio: 1/1) {
-  body[data-state='play'][data-mode='free'] #timer {
+  body[data-state='play']:is([data-mode='free'], [data-mode='daily']) #timer {
     font-size: 2.35vw;
     max-width: 30vw;
   }
 }
 
 @media (pointer: coarse) and (max-aspect-ratio: 1/1) {
-  body[data-tip] #osm {
+  #osm {
     top: auto;
     bottom: 0.5vh;
   }

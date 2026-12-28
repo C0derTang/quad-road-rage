@@ -192,7 +192,7 @@ const Guide = (() => {
     zoom = 1
     center = { x: (west + east) / 2, y: (north + south) / 2 }
     choose(lastState === 'title' ? places[0] : { ...game.player, name: 'Your location' })
-    const racing = lastState !== 'title' && !!game.track
+    const racing = lastState !== 'title' && !!(game.track || game.invite || game.daily)
     get('travel').disabled = racing
     get('travel').textContent = racing
       ? 'Racing'
@@ -205,7 +205,7 @@ const Guide = (() => {
     last = performance.now()
   }
   get('travel').onclick = () => {
-    if (lastState !== 'title' && !!game.track) return
+    if (lastState !== 'title' && !!(game.track || game.invite || game.daily)) return
     const [x, y] = Campus.clearSpot(selected.x, selected.y)
     if (lastState === 'title') start('free', { x, y, angle: selected.angle })
     else {
@@ -260,7 +260,7 @@ const Guide = (() => {
     )
   }
   window.addEventListener('resize', () => {
-    if (state === 'map') draw()
+    if (document.body.dataset.state === 'map') draw()
   })
   return { radar, open, close }
 })()

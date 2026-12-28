@@ -48,7 +48,7 @@ const World = (() => {
       if (!m || m.count >= m.instanceMatrix.count) {
         const size = m ? m.count * 2 : 256
         const next = new T.InstancedMesh(shape[type], this.shader, size)
-        next.castShadow = next.receiveShadow = true
+        next.castShadow = next.receiveShadow = this !== ghosts
         next.frustumCulled = false
         next.count = 0
         next.setColorAt(0, color(col))
@@ -68,7 +68,7 @@ const World = (() => {
       }
       obj.updateMatrix()
       obj.matrix.elements[13] += datum ?? Relief.height(obj.position.x, obj.position.z)
-      m.setColorAt(m.count, color(col))
+      m.setColorAt(m.count, color(this === ghosts ? (col === ink ? '#1179aa' : '#4bfff9') : col))
       m.setMatrixAt(m.count++, obj.matrix)
     }
     end() {
@@ -79,6 +79,15 @@ const World = (() => {
     }
   }
   let batch
+  // A ghost can occupy the same lane without hiding the real rider or throwing a shadow.
+  const ghosts = new Batch(
+    true,
+    new T.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    }),
+  )
   function part(type, c, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) {
     dummy.position.set(x, y, z)
     dummy.scale.set(w, h, d)
@@ -203,11 +212,15 @@ const World = (() => {
     datum = null
     resize()
   }
-  function resize() {
+  function resize(width, height) {
     if (!renderer) return
-    const factor = Math.min(devicePixelRatio, 1.6, Math.sqrt(2100000 / (innerWidth * innerHeight)))
-    renderer.setSize(Math.round(innerWidth * factor), Math.round(innerHeight * factor), false)
-    cam.aspect = innerWidth / innerHeight
+    if (!width || !height) {
+      const factor = Math.min(devicePixelRatio, 1.6, Math.sqrt(2100000 / (innerWidth * innerHeight)))
+      width = Math.round(innerWidth * factor)
+      height = Math.round(innerHeight * factor)
+    }
+    renderer.setSize(width, height, false)
+    cam.aspect = width / height
     cam.updateProjectionMatrix()
   }
   function groundDetail() {
@@ -600,9 +613,8 @@ const World = (() => {
         for (let i = 0; i < 3; i++) box(wood, u, 0.63, v - 0.24 + i * 0.24, 2.26, 0.1, 0.21)
         for (let i of [0.8, 1.1]) box(wood, u, i, v + 0.31, 2.3, 0.26, 0.12)
       } else if (type === 'rack') {
-        for (let i = -1; i <= 1; i++)
-          part('ring', '#586778', u + 0.64 * i, 0.44, v, 1, 1, 1, 0, Math.PI / 2)
-        box(dark, u, 0.1, v, 1.8, 0.16, 0.15)
+        // Breakable racks are part of the dynamic batch.
+        continue
       } else {
         for (const [r, h, y] of [
           [2.35, 0.64, 0.32],
@@ -667,59 +679,162 @@ const World = (() => {
     pointB.set(u, v, w).applyMatrix4(frame.matrix)
     beam(c, pointA.x, pointA.y, pointA.z, pointB.x, pointB.y, pointB.z, r)
   }
-  function actor(b, detail) {
-    const { id, x, y, angle, step, air } = b
+  function wheel(z, phase, detail, size, road, flame) {
+    const rim = flame ? '#ff7812' : road ? '#fbbc28' : '#c4d0df'
+    model('ring', ink, 0, 0.465, z, 0.94 * size, 0.94 * size, road ? 0.86 : 1.35 * size, 0, Math.PI / 2)
+    if (!detail) return
+    model(
+      'ring',
+      rim,
+      0,
+      0.465,
+      z,
+      0.805 * size,
+      0.805 * size,
+      (road || flame ? 1.18 : 0.42) * size,
+      0,
+      Math.PI / 2,
+    )
+    for (let j = 0; j < 5; j++) {
+      const rot = (phase * 1.7) / size + (j * Math.PI) / 5
+      model('box', road ? ink : '#b6bdc9', 0, 0.465, z, road ? 0.052 : 0.023, 0.77 * size, 0.018, rot)
+    }
+    limb('#5f7288', -0.108, 0.465, z, 0.108, 0.465, z, 0.086)
+    if (flame) {
+      for (let i = 0; i < 8; i++) {
+        const t = (phase * 1.7) / size + (i * Math.PI) / 4
+        const r = 0.49 * size
+        model(
+          'cone',
+          i % 2 ? '#ff5d0c' : '#ffbf18',
+          0,
+          0.465 + r * Math.cos(t),
+          z + r * Math.sin(t),
+          0.16,
+          0.31 * size,
+          0.22,
+          t - 0.52,
+        )
+      }
+    }
+  }
+  function passenger(phase) {
+    // The tandem's second rider is a conspicuously unhelpful rubber duck.
+    const gold = '#ffcb18'
+    model('ball', gold, 0, 1.52, -1.26, 0.94, 0.88, 1.02)
+    model('ball', gold, 0, 2.03, -1.28, 0.91, 0.87, 0.91)
+    model('round', '#ff711c', 0, 1.96, -1.68, 0.68, 0.23, 0.39)
+    model('ball', red, 0, 2.34, -1.28, 0.92, 0.44, 0.9)
+    model('box', red, 0, 2.34, -1.74, 0.64, 0.06, 0.36)
+    for (const side of [-1, 1]) {
+      model('ball', ink, side * 0.185, 2.1, -1.68, 0.1, 0.125, 0.108)
+      model(
+        'round',
+        '#f79c14',
+        side * 0.48,
+        1.55,
+        -1.25,
+        0.53,
+        0.18,
+        0.65,
+        0,
+        0,
+        side * Math.sin(phase) * 0.58,
+      )
+    }
+  }
+  function bicycle(skin, phase, jersey, detail, size, flame) {
+    const tandem = skin === 2,
+      road = skin === 1,
+      rusty = skin === 0
+    const paint = road ? '#16f0da' : tandem ? '#ffbe1d' : rusty ? '#a7491c' : jersey
+    const rear = -0.68 * size - (tandem ? 1.15 : 0)
+    const seat = tandem ? -1.26 : -0.21
+    const fork = skin === 3 ? 0 : 0.68 * size
+    wheel(fork, phase, detail, size, road, flame)
+    if (skin === 3) {
+      for (const s of [-1, 1]) limb('#b15aff', s * 0.12, 0.465, 0, s * 0.055, 1.08, -0.12, 0.075)
+      model('box', ink, 0, 1.08, -0.12, 0.28, 0.1, 0.37)
+      return
+    }
+    wheel(rear, phase, detail, size, road, flame)
+    for (const s of [-1, 1]) {
+      limb(paint, s * 0.095, 0.46, rear, s * 0.06, 1.08, seat, 0.064)
+      limb(paint, s * 0.095, 0.46, rear, s * 0.06, 0.45, 0, 0.06)
+      limb(road ? ink : '#bcc1d1', s * 0.089, 0.46, fork, s * 0.06, 1.23, 0.45, 0.076)
+      if (road) {
+        limb('#ffbe1d', s * 0.4, 1.23, 0.46, s * 0.4, 1.03, 0.55, 0.07)
+        limb(ink, s * 0.4, 1.03, 0.55, s * 0.4, 1.03, 0.33, 0.07)
+      }
+    }
+    limb(paint, 0, 1, seat, 0, 1.01, 0.49, 0.105)
+    limb(paint, 0, 0.45, 0, 0, 1, 0.49, 0.115)
+    limb(ink, 0, 0.45, 0, 0, 1.1, -0.21, 0.084)
+    limb(ink, -0.46, 1.23, 0.46, 0.46, 1.23, 0.46, 0.08)
+    model('box', ink, 0, 1.08, -0.21, 0.28, 0.1, 0.37)
+    model('box', '#ff3534', 0, 1.06, seat - 0.22, 0.16, 0.09, 0.06)
+    if (tandem) {
+      limb(ink, 0, 0.45, -1, 0, 1.11, seat, 0.084)
+      limb(paint, 0, 1.02, -0.19, 0, 0.45, -1, 0.085)
+      model('box', ink, 0, 1.08, seat, 0.3, 0.1, 0.38)
+      passenger(phase)
+    }
+    if (rusty) {
+      // Chipped fender, mismatched bolt and a milk crate.
+      model('box', '#83341a', 0, 1, rear, 0.2, 0.08, 0.6, 0.08)
+      model('box', '#da712e', 0, 1.035, rear - 0.21, 0.22, 0.056, 0.19, 0.08)
+      model('box', '#8c381b', 0, 1.16, 0.83, 0.68, 0.26, 0.43)
+      for (let i = 0; i < 3; i++) model('box', '#d68c53', 0, 1.09 + i * 0.1, 0.83, 0.7, 0.05, 0.45)
+    }
+  }
+
+  const costumes = { professor: '#5e4841', premed: white, founder: '#173155', thief: ink }
+  function actor(b, detail, flame = false) {
+    const { id, x, y, angle, step, air, role } = b
     datum = Relief.height(x, y)
     const skin = skins[id],
-      shirt = shirts[id],
-      hair = id % 3 === 2 ? '#9d502b' : '#382539'
+      shirt = role === 'fan' ? (id % 2 ? red : white) : costumes[role] || shirts[id],
+      hair = role === 'professor' ? '#e4e4e0' : id % 3 === 2 ? '#9d502b' : '#382539'
     const ride = b.bike && air <= 0,
       phase = step * 1.4
     const fall = air > 0 ? Math.sin(Math.PI * air) * 4 : 0
     const h = ride ? 1.23 : 1.04 + Math.abs(Math.sin(phase)) * 0.05
     const lean = air > 0 ? air * 7 * b.spin : b.dive > 0 ? Math.sin(b.dive * 7) * b.spin : b.lean || 0
     const hop = b.hop ? 1 - b.hop / 0.34 : 0
-    const lift = 0.38 * Math.sin(hop * Math.PI)
+    const lift = 0.38 * Math.sin(hop * Math.PI) + (b.lift || 0)
     const pitch =
-      air > 0 ? air * 5 : (b.pitch || 0) - (b.grade || 0) - 0.18 * Math.sin(hop * 2 * Math.PI)
-    frame.rotation.set(pitch, Math.PI / 2 - angle, lean, 'YXZ')
+      air > 0
+        ? air * 5
+        : (b.pitch || 0) - (b.grade || 0) - (b.wheelie || 0) - 0.18 * Math.sin(hop * 2 * Math.PI)
+    const size = b.giant ? 1.76 : 1
+    frame.rotation.set(pitch - (b.flip || 0), Math.PI / 2 - angle, lean, 'YXZ')
     if (ride) {
-      // Lean around the tire contact line, not the rider's waist.
-      frame.position.set(x, lift + Math.abs(Math.sin(pitch)) * 0.68, y)
+      // Wheelies pivot at the rear axle. Flips pivot at the rider's center of mass.
+      const axle = b.skin === 2 ? 1.15 + 0.68 * size : b.skin === 3 ? 0 : 0.68 * size
+      frame.position.set(x, lift + Math.abs(Math.sin(pitch)) * axle + (size - 1) * 0.47, y)
+      if (b.flip) {
+        frame.position.y += 1.16
+        frame.position.add(V.set(0, -1.16, 0).applyQuaternion(frame.quaternion))
+      }
     } else {
       frame.position.set(x, fall + 1, y)
       frame.position.add(V.set(0, -1, 0).applyQuaternion(frame.quaternion))
     }
     frame.updateMatrix()
     const a = ride ? 0.2 + (b.boosting ? 0.11 : 0) + (b.squash || 0) * 0.15 : 0
-    if (ride) {
-      for (const s of [-1, 1]) {
-        const z = s * 0.68
-        model('ring', ink, 0, 0.465, z, 0.94, 0.94, 1.35, 0, Math.PI / 2)
-        if (detail) {
-          model('ring', '#c4d0df', 0, 0.465, z, 0.805, 0.805, 0.42, 0, Math.PI / 2)
-          for (let j = 0; j < 5; j++) {
-            const rot = phase * 1.7 + (j * Math.PI) / 5
-            model('box', '#b6bdc9', 0, 0.465, z, 0.023, 0.77, 0.018, rot)
-          }
-          limb('#5f7288', -0.108, 0.465, z, 0.108, 0.465, z, 0.086)
-        }
-        limb(shirt, s * 0.095, 0.46, -0.68, s * 0.06, 1.08, -0.19, 0.064)
-        limb(red, s * 0.095, 0.46, -0.68, s * 0.06, 0.45, 0, 0.06)
-        limb('#bcc1d1', s * 0.089, 0.46, 0.68, s * 0.06, 1.23, 0.45, 0.076)
-      }
-      limb(shirt, 0, 1, -0.22, 0, 1.01, 0.49, 0.105)
-      limb(shirt, 0, 0.45, 0, 0, 1, 0.49, 0.115)
-      limb(ink, 0, 0.45, 0, 0, 1.1, -0.21, 0.084)
-      limb(ink, -0.46, 1.23, 0.46, 0.46, 1.23, 0.46, 0.08)
-      model('box', ink, 0, 1.08, -0.21, 0.28, 0.1, 0.37)
-      model('box', '#ff3534', 0, 1.06, -0.435, 0.16, 0.09, 0.06)
-    }
+    if (ride) bicycle(b.skin, phase, shirt, detail, size, flame)
     model('round', shirt, 0, h + 0.17, 0, 0.78, 0.95, 0.55, a)
     model('ball', skin, 0, h + 0.89, a, 0.69, 0.69, 0.68)
     model('round', hair, 0, h + 1.01, a - 0.055, 0.75, 0.62, 0.72)
-    if (ride || id === 2) {
-      const cap = b.angry ? red : shirt
+    if (ride || role === 'tour' || role === 'duck' || role === 'fan') {
+      const cap =
+        b.angry || role === 'fan'
+          ? red
+          : role === 'duck'
+            ? '#ffe200'
+            : role === 'tour'
+              ? '#48ece8'
+              : shirt
       model('ball', cap, 0, h + 1.15, a, 0.81, 0.52, 0.82)
       model('box', cap, 0, h + 1.04, a + (id ? 1 : -1) * 0.34, 0.67, 0.071, 0.44)
       if (!id) {
@@ -745,6 +860,47 @@ const World = (() => {
       }
       model('box', white, 0, h + 0.74, a + 0.39, 0.2, 0.06, 0.03)
     }
+    const typing = role === 'cs' && !air && !ride && !b.wait
+    if (detail && air <= 0) {
+      if (typing) {
+        model('box', '#c8d1dd', 0, 1.29, 0.51, 0.86, 0.043, 0.44)
+        model('box', ink, 0, 1.47, 0.77, 0.86, 0.44, 0.046, 0.3)
+        model('box', '#b5c5dc', 0, 1.47, 0.79, 0.87, 0.45, 0.04, 0.3)
+        model('box', red, 0, 1.47, 0.82, 0.12, 0.14, 0.036, 0.3)
+      } else if (role === 'professor') {
+        for (const s of [-1, 1]) model('ring', ink, s * 0.157, h + 0.89, 0.388, 0.3, 0.3, 0.36)
+        model('box', red, 0, h + 0.43, 0.214, 0.12, 0.12, 0.055)
+        for (let i = 0; i < 4; i++)
+          model(
+            'box',
+            i % 2 ? white : '#bac6dd',
+            -0.31,
+            h + 0.03 + i * 0.037,
+            0.235,
+            0.39,
+            0.044,
+            0.5,
+            0,
+            0.08 * i,
+          )
+      } else if (role === 'premed') {
+        model('box', red, -0.19, h + 0.31, 0.23, 0.055, 0.16, 0.08)
+        model('box', red, -0.19, h + 0.31, 0.23, 0.16, 0.055, 0.08)
+        model('ring', ink, 0, h + 0.39, 0.275, 0.24, 0.43, 0.55)
+      } else if (role === 'tour') {
+        for (const s of [-1, 1]) limb(ink, s * 0.21, h + 0.53, 0.1, s * 0.105, h + 0.16, 0.33, 0.03)
+        model('box', ink, 0, h + 0.13, 0.34, 0.4, 0.25, 0.16)
+        model('ring', '#b3cde2', 0, h + 0.13, 0.425, 0.16, 0.16, 0.44)
+      } else if (role === 'founder') {
+        model('box', white, 0, h + 0.27, 0.27, 0.043, 0.6, 0.042)
+        model('box', '#c7effe', 0.16, h + 0.31, 0.24, 0.16, 0.088, 0.06)
+      } else if (role === 'thief') {
+        model('ball', ink, 0, h + 0.735, a + 0.025, 0.74, 0.38, 0.75)
+      } else if (role === 'duck') {
+        model('box', '#ff7a00', 0, h + 1.04, 0.39, 0.5, 0.08, 0.25)
+        for (const s of [-1, 1]) model('ball', ink, s * 0.14, h + 1.22, 0.34, 0.066, 0.086, 0.068)
+      }
+    }
     const pack = id ? '#814b35' : '#ffbd15'
     model('box', id ? '#412b34' : '#b75916', 0, h + 0.21, -0.284, 0.55, 0.7, 0.27, a)
     model('box', pack, 0, h + 0.23, -0.326, 0.51, 0.67, 0.28, a)
@@ -768,12 +924,43 @@ const World = (() => {
       limb('#243561', s * 0.226, h - 0.34 + dy * 0.1, knee, s * 0.206, footY, footZ, 0.185)
       model('box', white, s * 0.21, footY, footZ + 0.057, 0.21, 0.185, 0.36)
       model('box', ink, s * 0.21, footY - 0.088, footZ + 0.05, 0.22, 0.044, 0.38)
-      const hand = ride ? 0.46 : b.phone ? 0.37 : -dz * 0.34
-      const handY = ride ? 1.23 : b.wait > 0 && s === 1 ? 1.97 : b.phone ? 1.39 : 0.88
-      limb(shirt, s * 0.26, h + 0.42, 0.05, s * 0.43, h + 0.14, 0.1, 0.246)
-      limb(shirt, s * 0.43, h + 0.14, 0.1, s * 0.36, handY, hand, 0.184)
-      model('round', skin, s * 0.36, handY, hand, 0.19, 0.19, 0.2)
-      if (!ride && b.phone && s === 1) model('box', ink, 0.33, 1.49, 0.4, 0.19, 0.32, 0.056, 0.35)
+      const balancing = b.skin === 3
+      const handX = balancing ? s * 0.96 : s * 0.36
+      const hand = balancing ? 0 : typing ? 0.5 : ride ? 0.46 : b.phone ? 0.37 : -dz * 0.34
+      const handY = balancing
+        ? h + 0.27 + s * Math.sin(phase) * 0.19
+        : typing
+          ? 1.36 + 0.04 * Math.sin(phase * 5) * s
+          : ride
+            ? 1.23
+            : b.wait > 0 && s === 1
+              ? 1.97
+              : b.phone
+                ? 1.39
+                : 0.88
+      limb(
+        shirt,
+        s * 0.26,
+        h + 0.42,
+        0.05,
+        s * (balancing ? 0.67 : 0.43),
+        h + (balancing ? 0.33 : 0.14),
+        0.1,
+        0.246,
+      )
+      limb(
+        shirt,
+        s * (balancing ? 0.67 : 0.43),
+        h + (balancing ? 0.33 : 0.14),
+        0.1,
+        handX,
+        handY,
+        hand,
+        0.184,
+      )
+      model('round', skin, handX, handY, hand, 0.19, 0.19, 0.2)
+      if (!ride && !typing && b.phone && s === 1)
+        model('box', ink, 0.33, 1.49, 0.4, 0.19, 0.32, 0.056, 0.35)
     }
     datum = null
   }
@@ -801,12 +988,19 @@ const World = (() => {
       cam.position.set(x + arm * u, base + range * Math.sin(pitch), z + arm * v)
     }
   }
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   function render(g) {
     const p = g.player,
       x = p.x,
       z = p.y,
-      cos = Math.cos(g.view),
-      sin = Math.sin(g.view)
+      // Reveal the wheels side-on at the apex. Return to the steering
+      // heading before touchdown, without changing player input or aim.
+      arc =
+        p.flight?.flip && !g.high && !g.orbit && !reducedMotion.matches
+          ? 0.42 * Math.sin((Math.PI * p.flight.t) / p.flight.duration) ** 2
+          : 0,
+      cos = Math.cos(g.view + arc),
+      sin = Math.sin(g.view + arc)
     if (Math.hypot(x - bx, z - bz) > 36) {
       bx = x
       bz = z
@@ -815,6 +1009,7 @@ const World = (() => {
     ground(x, z)
     const base = Relief.height(x, z)
     let dist = cam.aspect < 0.95 ? 8.9 : 7.55
+    if (p.skin === 2) dist += 1
     for (let d = 0.5; d <= dist; d += 0.33) {
       if (Campus.blocked(x - cos * d, z - sin * d, 0.32, true)) {
         dist = Math.max(0.4, d - 0.42)
@@ -822,18 +1017,37 @@ const World = (() => {
       }
     }
     g.camDist = Math.min(dist, (g.camDist || dist) + 0.13)
-    const shake = g.shake * 0.013
+    // Keep camera shake independent from the seeded simulation.
+    const shake = () => (Math.random() * 2 - 1) * g.shake * 0.013
+    const slam = g.high || g.orbit ? 0 : Math.sin((g.slam || 0) * Math.PI)
+    const rise = (p.lift || 0) * 0.58 + (p.giant ? 0.34 : 0)
+    // Boom up over the shuttle roof as it closes from behind. Weight this by
+    // lateral clearance so a bus passing to one side doesn't kick the camera.
+    let roof = 0
+    if (g.bus) {
+      const dx = x - g.bus.x,
+        dz = z - g.bus.y
+      const behind = dx * cos + dz * sin
+      const across = Math.abs(dx * sin - dz * cos)
+      roof =
+        clamp((6 - across) / 3, 0, 1) * clamp((16 - behind) / 7, 0, 1) * clamp((behind + 1) / 5, 0, 1)
+    }
+
     cam.position.set(
-      x - cos * g.camDist + rand(-shake, shake),
+      x - cos * g.camDist + shake(),
       base +
         3.65 +
+        roof * 5 +
+        rise -
+        slam * 1.05 +
         0.022 * p.speed -
         0.13 * p.squash +
         Math.max(0, 3.8 - g.camDist) * 0.72 +
-        rand(-shake, shake),
-      z - sin * g.camDist + rand(-shake, shake),
+        shake(),
+      z - sin * g.camDist + shake(),
     )
     cam.fov = (cam.aspect < 0.95 ? 72 : 64) + p.fov * (g.high ? 0.45 : 1)
+    cam.fov -= slam * 8
     cam.updateProjectionMatrix()
     // Raise the sightline for distant landmarks without hiding the road at speed.
     const distance = Math.hypot(275 - x, -89 - z)
@@ -844,7 +1058,11 @@ const World = (() => {
       clamp((distance - 54) / 35, 0, 1)
     cam.lookAt(
       x + cos * (g.camDist * 0.62),
-      base + Math.min(2.74 + lift * 3.1 * clamp(1 - p.speed / 18, 0, 1), g.camDist * 0.64),
+      base +
+        rise -
+        2.55 * roof +
+        slam * 0.88 +
+        Math.min(2.74 + lift * 3.1 * clamp(1 - p.speed / 18, 0, 1), g.camDist * 0.64),
       z + sin * (g.camDist * 0.62),
     )
     const intro = g.high ? 0 : g.flyover
@@ -862,7 +1080,7 @@ const World = (() => {
       clearView(x, z, base)
       cam.lookAt(x + cos * 5 * (1 - mix), base + 2.74 - mix * 1.84, z + sin * 5 * (1 - mix))
     }
-    cam.rotateZ(g.high || g.orbit ? 0 : -p.lean * 0.07)
+    cam.rotateZ(g.high || g.orbit ? 0 : -p.lean * 0.07 + slam * 0.105)
     scene.fog.far = g.high || g.orbit ? Math.max(590, g.range * 3.5) : 510
     Relief.visibility(cam.position.x, cam.position.z, scene.fog.far)
     sky.position.copy(cam.position)
@@ -917,7 +1135,9 @@ const World = (() => {
         }
       }
     }
-    actor(p, true)
+    Props.draw(g, { box, ball, part, pole, beam, frame, model, limb, setDatum: (v) => (datum = v) })
+    datum = null
+    actor(p, true, g.combo >= 5)
     for (const b of g.people) {
       const dx = b.x - x,
         dz = b.y - z,
@@ -939,6 +1159,30 @@ const World = (() => {
           box(e.type === 'bag' ? '#c37721' : red, e.x, h, e.y, 0.5, 0.33, 0.49, e.spin * t, 5 * t)
           if (e.type === 'hat') box(red, e.x, h - 0.09, e.y, 0.7, 0.07, 0.59, e.spin * t, 5 * t)
         }
+      } else if (e.type === 'paper') {
+        const f = 1 - k
+        const h = 1.35 * k + (3.1 + e.spin * 0.14) * Math.sin(f * Math.PI)
+        box(white, e.x, h, e.y, 0.27, 0.014, 0.36, e.spin * t, 4 * t, Math.sin(f * 16))
+      } else if (e.type === 'smoke') {
+        const size = 0.2 + 1.36 * Math.sin(Math.PI * k)
+        ball('#e0dfd7', e.x, 0.16 + t * 1.27, e.y, size, size * 0.82, size)
+      } else if (e.type === 'fire') {
+        part(
+          'cone',
+          k > 0.58 ? '#ffb622' : '#f7370f',
+          e.x,
+          0.14 + 0.55 * k,
+          e.y,
+          0.42 * k,
+          1.3 * k,
+          0.42 * k,
+          e.spin * 0.04,
+          0,
+          0.28,
+        )
+      } else if (e.type === 'splash') {
+        const h = 0.74 + Math.sin(k * Math.PI) * (1.64 + e.spin * 0.16)
+        ball('#76eeff', e.x, h, e.y, 0.28 * k, 0.58 * k, 0.28 * k)
       } else if (['spark', 'jet', 'dust'].includes(e.type)) {
         const size = (e.type === 'spark' ? 0.29 : 0.4) * k
         const h = e.type === 'spark' ? 1 + t * e.spin * 0.66 : 0.3 + t
@@ -955,19 +1199,24 @@ const World = (() => {
     }
     for (const prop of Campus.props) {
       if (prop.type !== 'fountain' || Math.hypot(prop.x - x, prop.y - z) > 65) continue
-      for (let i = 0; i < 18; i++) {
+      const erupt = g.event?.type === 'fountain'
+      for (let i = 0; i < (erupt ? 58 : 18); i++) {
         const f = (i * 0.14 + g.elapsed * 1.62) % 1
         ball(
           '#a6faff',
           prop.x + Math.sin(i) * f,
-          3.42 + f * 3 - 3.8 * f * f,
+          3.42 + (erupt ? 6.2 : 1) * (f * 3 - 3.8 * f * f),
           prop.y + Math.cos(i) * f,
-          0.11,
-          0.22,
-          0.11,
+          erupt ? 0.35 : 0.11,
+          erupt ? 0.86 : 0.22,
+          erupt ? 0.35 : 0.11,
         )
       }
     }
+    batch.end()
+    batch = ghosts
+    batch.begin()
+    if (g.ghost) actor(g.ghost, true)
     batch.end()
     renderer.render(scene, cam)
   }

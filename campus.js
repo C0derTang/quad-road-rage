@@ -78,6 +78,8 @@ const Campus = (() => {
       const [dx, dy] = distance(e, b.x, b.y)
       const d2 = dx * dx + dy * dy
       if (d2 >= (r + e.r) ** 2) continue
+      if (e.prop?.type === 'rack' && game?.broken?.has(e.prop)) continue
+      if (b.id === 0 && e.prop && Tricks.contact(game, b, e.prop)) continue
       const d = Math.sqrt(d2),
         nx = d ? dx / d : 1,
         ny = d ? dy / d : 0
@@ -224,7 +226,7 @@ const Campus = (() => {
     )
       return
     props.push({ x, y, type })
-    if (r) edge(x, y, x, y, r, type === 'garden')
+    if (r) edge(x, y, x, y, r, type === 'garden').prop = props[props.length - 1]
   }
   prop('fountain', 184, 0, 2.2)
   for (const [x, y] of fountains) prop('fountain', x, y, 2.2)

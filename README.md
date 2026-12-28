@@ -8,6 +8,8 @@ Ride through Stanford’s Main Quad, drift past Memorial Church and chase a high
 
 Press **Enter** to start Free Ride in Main Quad. On your first ride, five short tips appear while you play. The game counts moves in any order, including combos you land before the combo tip appears. You keep your speed, score and position between steps.
 
+For a first stunt, hold **W** on the opening straight. Grab the boba, hit the ramp and let the bike finish the flip. Press **B** to see what the incident report says about it.
+
 Press **X** or tap **Skip** to dismiss the tips. This browser remembers completed steps and skips. Choose **Tutorial** from the main menu to replay the tips on a fresh Free Ride.
 
 Press **C** for a flyover. Drag across the scene to orbit the bike and scroll to zoom. Press **C** again to return to the road.
@@ -29,6 +31,8 @@ Press **C** for a flyover. Drag across the scene to orbit the bike and scroll to
 | S / ↓ | Brake and back up |
 | Space | Hold through a turn to skid. Release to regain grip. |
 | Shift | Hold for unlimited boost, up to 108 km/h. Release the handbrake to boost again immediately. |
+| J | Tap for a bunny hop. Keep holding after landing for a wheelie. |
+| B | Pause and open your incident report, Garage and replay |
 | X | Dismiss the tutorial and keep riding |
 | Tab | Open or close the campus map during a ride |
 | C | Switch between the chase camera and an aerial view, or exit orbit |
@@ -39,13 +43,13 @@ Press **C** for a flyover. Drag across the scene to orbit the bike and scroll to
 | F | Toggle fullscreen where supported |
 | R | Restart the current mode |
 
-On a touchscreen, push the left stick up to pedal, angle it to steer and use **Drift** and **Boost** with your other thumb. Tap the minimap to travel or pause to switch cameras.
+On a touchscreen, push the left stick up to pedal, angle it to steer and use **Drift** and **Boost** with your other thumb. Tap **Hop** to jump or hold it to wheelie. Tap the minimap to travel or pause to switch cameras and open **Report & replay**.
 
 ## Read the road
 
 - Gold posts mark the next gate. Look for the white posts beyond it and check the distance at the top of the screen. In Late to Class, tap the handbrake and turn right at the fifth gate to line up with the Quad’s east entrance.
 - Watch for pedestrians slowing down and raising a hand before a dodge. Headphones help you hear which side a bike bell or squeaking shoes are coming from.
-- The camera widens as you accelerate. The bike leans into a turn and lifts its front wheel automatically over low curbs. Skim the edge of a planter to keep your speed. Trees, fountains and walls are solid.
+- The camera widens as you accelerate. The bike leans into a turn and lifts its front wheel automatically over low curbs. Skim the edge of a planter to keep your speed. Trees and walls are solid. Ride into a fountain at speed for a soaking and a flip.
 
 ## Explore Stanford
 
@@ -70,11 +74,31 @@ The survey dates to April 2020 and the aerial image to 2022. Newer buildings and
 - Chaos stars attract angry riders wearing red helmets and dark purple shirts. Ride into them at speed for points. If they catch you from behind, they knock you sideways and break your chain.
 - Free Ride saves your highest score on this browser as you play. Late to Class tracks your fastest time separately and shows your hits, best combo and near misses at the finish.
 
+## Make a scene
+
+![A flaming-wheel flip in Main Quad, with Hoover Tower and Memorial Church behind the rider](art/flip.jpg)
+
+- Ride through a bike rack at speed or skim a bench for a grind. Keep a wheelie going for 18 metres or drift through a turn for 7 metres to earn style points. Tricks buy a little time on an active combo.
+- **Boba** pulls nearby people in. **Red Bull** turns curb hops into flips. **Dining hall bananas** leave a trail of slippery peels. **Dead Week** makes the crowd alternate between sleepwalking and panic. Pickups last ten seconds.
+- Every 20–40 seconds, look out for a class dismissal, Admit Weekend, Finals Week, bike theft, fountain hopping or Big Game. The Late to Class race stays clear of events, ramps and pickups.
+- A 5× combo sets your tires on fire. At 10×, your wheels grow. At 15×, big hits go into slow motion. At 20×, the cycling team gives chase. At 30×, dodge the Marguerite for a 3,000-point bonus. At 50×, a ten-second shockwave sends the crowd flying.
+- Open **Garage** on the title screen to change bikes. Start with the rusty frosh bike. Score 3,000 in a ride for the road bike, reach 10× for the tandem or land three flips in one ride for the unicycle. All four have the same handling.
+
+## Challenge friends
+
+- **Garage → Daily** rotates the goal at midnight in California. Everyone gets the same starting crowd and objective. Move to start the clock and finish as fast as you can. Try again to beat your time.
+- **Pause → Report & replay** opens a printable, fictional incident report. Add a nickname and dorm if you like. Save the PNG, use the device share sheet where available or copy a challenge link. Free Ride challenges use your score. Finish a Daily or Late to Class ride to share your time.
+- A challenge carries a ghost of your route, so friends can race you without signing up. Long rides use fewer points per minute. The ghost is a visual guide and cannot hit anyone.
+- **Garage → Dorms** ranks the highest Free Ride score for Wilbur, Stern, FloMo and Roble. Standings are local to your browser. Sharing a link sends your current standings, and opening one merges its best scores into yours. There is no global leaderboard or score verification. Only include a nickname you want others to see.
+- **Replay** automatically picks a five-second highlight from your current ride. Save a vertical MP4 or WebM in browsers with compatible recording support. Export takes one playback loop. Keep the tab open while it plays. The clip uses synthesized effects where supported and never accesses the camera or microphone.
+
 ## Development
 
 The game uses a local [Three.js](https://threejs.org/) bundle for WebGL rendering, Canvas for map and HUD graphics, and Web Audio for synthesized effects. The [Three.js MIT license](vendor/three-LICENSE.txt) and [map data credits and conversion instructions](data/README.md) are included.
 
-The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It checks automatic first-ride tips, continuous play, saved progress, skipping, replay, scoring and race results, and verifies sustained boost, immediate boost after drifting, the church texture, the Late to Class record, the Free Ride default, survey coverage, terrain elevation, orbit controls, map travel and the playable boundary. It also steers through all 13 gates, checks bike lean and curb hops, and verifies left and right audio cues and mute behavior.
+The optional browser tests need Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It checks automatic first-ride tips, continuous play, saved progress, skipping, replay, scoring and race results, and verifies sustained boost, immediate boost after drifting, the church texture, the Late to Class record, the Free Ride default, survey coverage, terrain elevation, orbit controls, map travel and the playable boundary. It also steers through all 13 gates, checks bike lean and curb hops, and verifies left and right audio cues and mute behavior.
+
+Run `node tests/mayhem.cjs` for the stunt, event, combo, unlock and deterministic daily checks. Run `node tests/social.cjs` for report and clip downloads, sharing fallbacks, standings and ghost challenges across browser profiles. Both take the same optional URL. The share sheet is simulated so no messages are sent.
 
 ## Campus photo references
 

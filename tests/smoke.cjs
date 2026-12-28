@@ -134,7 +134,14 @@ async function check() {
       const walker = game.people.find((b) => !b.bike)
       game.people = [cyclist, walker]
       for (const [i, b] of game.people.entries()) {
-        Object.assign(b, { x: 0, y: -12 + i * 11, speed: 0, cool: 10 })
+        const { x, y, angle } = game.player
+        const distance = 9 + i * 11
+        Object.assign(b, {
+          x: x + Math.cos(angle) * distance,
+          y: y + Math.sin(angle) * distance,
+          speed: 0,
+          cool: 10,
+        })
       }
     })
     await page.keyboard.down('w')

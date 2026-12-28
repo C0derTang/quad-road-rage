@@ -7,6 +7,7 @@
     <title>Quad Road Rage 3D</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="clubhouse.css" />
   </head>
   <body data-state="title">
     <svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -61,9 +62,9 @@
       </div>
     </main>
     <header>
-      <div class="panel" id="best" title="Free Ride high score">
-        <svg><use href="#trophy" /></svg>Best <span id="record">000000</span>
-      </div>
+      <button class="panel" id="best" title="Garage, dorm scores and daily ride">
+        <svg><use href="#trophy" /></svg>Garage <span id="record">000000</span>
+      </button>
       <div id="stats" class="panel">
         <div>Score<b id="score">000000</b></div>
         <div>Hits<b id="hits">0</b></div>
@@ -144,6 +145,7 @@
       </div>
       <p id="goal">Chain hits within 3 seconds.<br />Dodge angry bikers!</p>
       <button class="action" id="again"></button>
+      <button id="rideReport">Report &amp; replay</button>
       <button id="switchView">Change camera</button>
       <button id="pauseMap">Campus map</button>
       <button id="home">Main menu</button>
@@ -152,14 +154,90 @@
       <div><kbd>WASD</kbd><span class="or">/</span><kbd>←↑↓→</kbd> Ride</div>
       <div><kbd>Space</kbd> Drift</div>
       <div><kbd>Shift</kbd> Boost</div>
+      <div><kbd>J</kbd> Trick</div>
       <div><kbd>Tab</kbd> Map</div>
       <div><kbd>C</kbd> Camera</div>
       <div><kbd>P</kbd> Pause</div>
     </footer>
     <div id="touch">
       <div id="pad"><i></i></div>
+      <button id="hopKey">Hop</button>
       <button id="driftKey">Drift</button><button id="boostKey">Boost</button>
     </div>
+    <dialog id="club" aria-labelledby="clubTitle">
+      <div class="clubHeading">
+        <h2 id="clubTitle">Garage</h2>
+        <span
+          ><svg><use href="#trophy" /></svg>Best <b id="garageBest"></b
+        ></span>
+        <button id="closeClub" aria-label="Close garage" autofocus>×</button>
+      </div>
+      <div class="clubTabs" role="group" aria-label="Garage sections">
+        <button data-tab="bikes">Bikes</button>
+        <button data-tab="daily">Daily</button>
+        <button data-tab="dorms">Dorms</button>
+        <button data-tab="report">Report</button>
+        <button data-tab="replay">Replay</button>
+      </div>
+      <div id="clubContent">
+        <section data-page="bikes">
+          <div id="bikeList"></div>
+          <p id="trickTip"></p>
+        </section>
+        <section data-page="daily" hidden>
+          <div id="invitation" hidden>
+            <b>Friend challenge</b>
+            <p id="inviteTitle"></p>
+            <button class="primary" id="acceptRide">Take the challenge</button>
+          </div>
+          <div class="dailyCard">
+            <b>Daily challenge</b>
+            <h3 id="dailyTitle"></h3>
+            <p id="dailyGoal"></p>
+            <p id="dailyRecord"></p>
+            <button class="primary" id="rideDaily">Ride daily</button>
+          </div>
+          <p id="newRide"></p>
+        </section>
+        <section data-page="dorms" hidden>
+          <div id="profile">
+            <label
+              >Nickname<input id="nickname" maxlength="14" placeholder="Anon" autocomplete="off"
+            /></label>
+            <label
+              >Dorm<select id="dorm">
+                <option value="">No dorm</option>
+              </select></label
+            >
+          </div>
+          <div id="dormBoard"></div>
+          <p>
+            Top Free Ride score per dorm. Links carry your standings to friends and merge theirs when you
+            open a link.
+          </p>
+          <button class="primary" id="copyBoard">Copy standings link</button>
+        </section>
+        <section data-page="report" hidden>
+          <canvas id="reportCard" width="1080" height="1350" aria-label="Ride report"></canvas>
+          <div id="reportActions">
+            <button class="primary" id="copyChallenge">Copy challenge</button>
+            <button id="shareReport">Share</button>
+            <button id="saveReport">Save image</button>
+            <p id="linkNote"></p>
+          </div>
+        </section>
+        <section data-page="replay" hidden>
+          <canvas id="clip" width="540" height="960" aria-label="Ride highlight"></canvas>
+          <div>
+            <b>Instant replay</b>
+            <p id="clipNote"></p>
+            <button class="primary" id="downloadClip">Save clip</button>
+          </div>
+        </section>
+        <p id="clubStatus" role="status"></p>
+        <input id="manualLink" aria-label="Copy link" readonly hidden />
+      </div>
+    </dialog>
     <script src="title.js"></script>
     <script src="vendor/three.js"></script>
     <script src="data/map.js"></script>
@@ -171,6 +249,14 @@
     <script src="relief.js"></script>
     <script src="scene.js"></script>
     <script src="map.js"></script>
+    <script src="props.js"></script>
+    <script src="crowds.js"></script>
+    <script src="tricks.js"></script>
+    <script src="mayhem.js"></script>
+    <script src="replay.js"></script>
+    <script src="report.js"></script>
+    <script src="challenges.js"></script>
+    <script src="clubhouse.js"></script>
     <script src="game.js"></script>
   </body>
 </html>
