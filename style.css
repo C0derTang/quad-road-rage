@@ -1037,7 +1037,7 @@ body[data-mode='tutorial'] #osm {
   }
 }
 
-#rush,
+#round,
 #late {
   color: var(--yellow);
 }
@@ -1045,7 +1045,7 @@ body[data-mode='tutorial'] #osm {
   opacity: 0.5;
   cursor: default;
 }
-body[data-mode='rush'] #timer {
+body[data-mode='late'] #timer {
   font-size: 1.12em;
   line-height: 2.45;
   height: 2.5em;

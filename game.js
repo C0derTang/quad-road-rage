@@ -113,7 +113,7 @@ function changeState(next) {
   $('pad').firstElementChild.style.transform = ''
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
 }
-// The clock starts on movement. Both courses share gate and medal rules.
+// The Late to Class clock starts when the rider moves.
 function track(key, gold, silver, points) {
   const [[x, y], ...rest] = points
   const gates = rest.map(([x, y, radius = 8], i) => {
@@ -126,18 +126,6 @@ function track(key, gold, silver, points) {
   } catch {}
   return route
 }
-const rush = track('quad.oval.v1', 19, 26, [
-  [0, -408],
-  [0, -374],
-  [38, -343],
-  [55, -286],
-  [49, -233],
-  [24, -193],
-  [0, -168],
-  [0, -113],
-  [0, -49, 5],
-  [0, 16],
-])
 const late = track('quad.huang.v1', 33, 42, [
   [263, -150],
   [236, -172],
@@ -204,17 +192,17 @@ function raceGuide(g) {
     )
   }
 }
-function start(mode = 'round', place = Campus.landmarks[0]) {
+function start(mode = 'free', place = Campus.landmarks[0]) {
   unlock()
   if (!$('world').getContext('webgl2', { antialias: true })) {
     $('unsupported').hidden = false
     return
   }
   World.init()
-  document.body.dataset.mode = mode === 'late' ? 'rush' : mode
+  document.body.dataset.mode = mode
   game = {
     mode,
-    track: mode === 'rush' ? rush : mode === 'late' ? late : null,
+    track: mode === 'late' ? late : null,
     gate: 0,
     started: false,
     race: 0,
@@ -352,7 +340,7 @@ function lesson(n) {
   const [title, text] = lessons[n]
   $('step').textContent = n === 5 ? title : n + 1 + '/5  ' + title
   $('task').textContent = text
-  $('skip').textContent = n === 5 ? 'Start' : 'Skip'
+  $('skip').textContent = n === 5 ? 'Free Ride' : 'Skip'
   if (n === 5) {
     g.player.vx = g.player.vy = g.player.speed = 0
     return
@@ -647,8 +635,8 @@ function hit(b, dx, dy) {
   else if (g.combo % 3 === 0 || g.combo === 1)
     effect(b.x, b.y, 'word', 0, 0, 0.48, pick(['BONK!', 'POW!', 'WHAM!']))
 }
-// Predict closest approach from relative velocity. Announce one committed
-// direction, including walkers who keep reading their phones and don't yield.
+// Predict closest approach and commit to a dodge or maintain course.
+// A nearby crossing can trigger a spatial bell or shoe squeak.
 function predictCrossing(b, dx, dy, d) {
   const g = game,
     p = g.player
@@ -901,11 +889,6 @@ function render() {
   World.render(g)
   ctx.clearRect(0, 0, W, H)
   if (g.mode !== 'tutorial') Guide.radar(g)
-  for (let b of g.people) {
-    if (!b.angry || b.air > 0) continue
-    const point = World.project(b.x, 3, b.y)
-    if (point) label('!', ...point, 22, '#ff3b39')
-  }
   for (const e of g.effects) {
     if (!['points', 'word', 'alarm', 'bang'].includes(e.type)) continue
     if (!e.screen) e.screen = World.project(e.x, 1.8, e.y)
@@ -953,7 +936,7 @@ function render() {
     )
   }
   if (g.track) raceGuide(g)
-  else if (g.elapsed < 2 && g.mode === 'round' && p.speed < 1) {
+  else if (g.elapsed < 2 && g.mode !== 'tutorial' && p.speed < 1) {
     ctx.globalAlpha = clamp((2 - g.elapsed) * 3, 0, 1)
     label(
       touch ? 'PUSH UP TO RIDE' : 'W TO PEDAL   A / D TO STEER',
@@ -1001,7 +984,7 @@ if (!document.fullscreenEnabled) $('full').style.display = 'none'
 $('full').onclick = fullscreen
 $('start').onclick = () => start()
 $('late').onclick = () => start('late')
-$('rush').onclick = () => start('rush')
+$('round').onclick = () => start('round')
 $('learn').onclick = () => start('tutorial')
 $('skip').onclick = () => start()
 $('explore').onclick = Guide.open
@@ -1143,5 +1126,5 @@ worldCanvas.addEventListener(
   { passive: false },
 )
 
-$('startLabel').textContent = 'Start ride'
+$('startLabel').textContent = 'Free Ride'
 $('start').disabled = false

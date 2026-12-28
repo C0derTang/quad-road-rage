@@ -6,23 +6,21 @@ Ride through Stanford’s Main Quad, drift past Memorial Church and chase a high
 
 ![Flying over Main Quad, the Oval, Hoover Tower and Engineering Quad](art/ride.gif)
 
-For a flyover, pick **Free ride**, choose a landmark, then press **C**. Drag across the scene to orbit the bike and scroll to zoom. Press **C** again to return to the road.
+Press **Enter** to start Free Ride in Main Quad. Press **C** for a flyover. Drag across the scene to orbit the bike and scroll to zoom. Press **C** again to return to the road.
 
 ## Choose a ride
 
-- **Start ride** gives you 75 seconds. Pedal through the first line of riders, then turn before you reach the church.
-- **Tutorial** lets you practice pedaling, steering, boosting, drifting and landing a combo. Each of the five lessons advances when you perform the move. You can skip straight to a round.
-- **Campus Rush** follows the east side of the Oval and finishes inside Main Quad. Ride through nine gates in 19 seconds for gold or 26 for silver.
-- **Late to Class** starts near Hoover Tower. Swing into Main Quad, ride through both archways, then sprint west to Engineering Quad. Clear 13 gates in 33 seconds for gold or 42 for silver.
-- **Free ride** opens the map. Pick one of the four destinations or place your own pin inside the outline. Ride as long as you like.
-
-Both race clocks start when you move. Every finish earns at least bronze. The game saves a local best for each course. Times from older routes stay separate. Fast travel is disabled during races.
+- **Free Ride** starts in Main Quad with unlimited time. Score hits, chain combos and explore all four areas.
+- **Campus Map** lets you start Free Ride at a landmark or a custom pin.
+- **75s Round** gives you 75 seconds to set a high score. Pedal through the first line of riders, then turn before you reach the church.
+- **Late to Class** starts near Hoover Tower. Swing into Main Quad, ride through both archways, then sprint west to Engineering Quad. Clear 13 gates in 33 seconds for gold or 42 for silver. The clock starts when you move. Your fastest finish is saved locally. Fast travel is disabled during the race.
+- **Tutorial** lets you practice pedaling, steering, boosting, drifting and landing a combo. Finish or skip the lessons to enter Free Ride.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
-| Enter | Start, resume or ride again |
+| Enter | Start Free Ride from the title screen, resume or ride again |
 | W / ↑ | Pedal forward |
 | A / D or ← / → | Steer left or right relative to the bike |
 | S / ↓ | Brake and back up |
@@ -42,7 +40,7 @@ On a touchscreen, push the left stick up to pedal, angle it to steer and use **D
 ## Read the road
 
 - Gold posts mark the next gate. Look for the white posts beyond it and check the distance at the top of the screen. In Late to Class, tap the handbrake and turn right at the fifth gate to line up with the Quad’s east entrance.
-- A short cyan line shows where a nearby walker or cyclist is headed. Orange warns of an upcoming dodge. Headphones help you hear which side the bike bell or squeaking shoes are coming from. The lines also work on mute.
+- Watch for pedestrians slowing down and raising a hand before a dodge. Headphones help you hear which side a bike bell or squeaking shoes are coming from.
 - The camera widens as you accelerate. The bike leans into a turn and lifts its front wheel automatically over low curbs. Skim the edge of a planter to keep your speed. Trees, fountains and walls are solid.
 
 ## Explore Stanford
@@ -65,14 +63,14 @@ The survey dates to April 2020 and the aerial image to 2022. Newer buildings and
 - Hit someone else within three seconds to raise the multiplier. The orange bar under the score shows how long you have left. A fourth consecutive hit on a cyclist scores 800 points.
 - Hold the handbrake and steer through a hit above 21.6 km/h for a 50% drift bonus. The speedometer turns cyan while you boost.
 - A fast near miss earns 25 points and adds half a second to an active combo, up to the three-second limit.
-- Chaos stars attract angry riders marked with a red **!**. Ride into them at speed for points. If they catch you from behind, they knock you sideways and break your chain.
+- Chaos stars attract angry riders wearing red helmets and dark purple shirts. Ride into them at speed for points. If they catch you from behind, they knock you sideways and break your chain.
 - When time runs out, check your hit count, best combo and near misses. Only completed timed rounds count toward your local best.
 
 ## Development
 
 The game uses a local [Three.js](https://threejs.org/) bundle for WebGL rendering, Canvas for map and HUD graphics, and Web Audio for synthesized effects. The [Three.js MIT license](vendor/three-LICENSE.txt) and [map data credits and conversion instructions](data/README.md) are included.
 
-The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It plays the tutorial, tests scoring and round transitions, and verifies sustained boost, immediate boost after drifting, the church texture, both race records, free ride, survey coverage, terrain elevation, orbit controls, map travel and the playable boundary. It also steers both race routes, checks bike lean and curb hops, and verifies left and right audio cues and silent warnings.
+The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It plays the tutorial, tests scoring and round transitions, and verifies sustained boost, immediate boost after drifting, the church texture, the Late to Class record, the Free Ride default, survey coverage, terrain elevation, orbit controls, map travel and the playable boundary. It also steers through all 13 gates, checks bike lean and curb hops, and verifies left and right audio cues and mute behavior.
 
 ## Campus photo references
 

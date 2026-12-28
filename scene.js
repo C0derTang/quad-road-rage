@@ -719,8 +719,9 @@ const World = (() => {
     model('ball', skin, 0, h + 0.89, a, 0.69, 0.69, 0.68)
     model('round', hair, 0, h + 1.01, a - 0.055, 0.75, 0.62, 0.72)
     if (ride || id === 2) {
-      model('ball', shirt, 0, h + 1.15, a, 0.81, 0.52, 0.82)
-      model('box', shirt, 0, h + 1.04, a + (id ? 1 : -1) * 0.34, 0.67, 0.071, 0.44)
+      const cap = b.angry ? red : shirt
+      model('ball', cap, 0, h + 1.15, a, 0.81, 0.52, 0.82)
+      model('box', cap, 0, h + 1.04, a + (id ? 1 : -1) * 0.34, 0.67, 0.071, 0.44)
       if (!id) {
         model('box', '#941531', 0, h + 1.085, a - 0.38, 0.32, 0.09, 0.04)
         model('box', white, 0, h + 1.1, a - 0.41, 0.26, 0.035, 0.03)
@@ -922,27 +923,6 @@ const World = (() => {
         dz = b.y - z,
         d2 = dx * dx + dz * dz
       if (d2 > 86 * 86 || dx * cos + dz * sin < -8) continue
-      if (b.signal > 0 && b.air <= 0) {
-        const u = Math.cos(b.intent),
-          v = Math.sin(b.intent)
-        const col = b.wait > 0 ? '#ff7628' : '#5deeff'
-        const reach = b.bike ? 3.5 : 2.45
-        const a = Math.min(1, b.signal * 5)
-        const length = reach * a
-        box(
-          '#32273d',
-          b.x + u * length * 0.5,
-          0.072,
-          b.y + v * length * 0.5,
-          length,
-          0.018,
-          0.39,
-          0,
-          -b.intent,
-        )
-        box(col, b.x + u * length * 0.5, 0.09, b.y + v * length * 0.5, length, 0.018, 0.24, 0, -b.intent)
-        pole(col, b.x + u * length, 0.11, b.y + v * length, 0.26 * a, 0.05)
-      }
       actor(b, d2 < 28 * 28)
     }
     for (const m of g.marks) {
