@@ -49,6 +49,7 @@ On a touchscreen, push the left stick up to pedal, angle it to steer and use **D
 ## Read the road
 
 - Gold posts mark the next gate. Look for the white posts beyond it and check the distance at the top of the screen. In Late to Class, tap the handbrake and turn right at the fifth gate to line up with the Quad’s east entrance.
+- Most cyclists near the Oval ride both ways along Jane Stanford Way and the paved route to Main Quad. Expect fewer tour groups on this approach.
 - Watch for pedestrians slowing down and raising a hand before a dodge. Headphones help you hear which side a bike bell or squeaking shoes are coming from.
 - The camera widens as you accelerate. The bike leans into a turn and lifts its front wheel automatically over low curbs. Skim the edge of a planter to keep your speed. Trees and walls are solid. Ride into a fountain at speed for a soaking and a flip.
 
@@ -81,7 +82,7 @@ The survey dates to April 2020 and the aerial image to 2022. Newer buildings and
 
 - Ride through a bike rack at speed or skim a bench for a grind. Keep a wheelie going for 18 metres or drift through a turn for 7 metres to earn style points. Tricks buy a little time on an active combo.
 - **Boba** pulls nearby people in. **Red Bull** turns curb hops into flips. **Dining hall bananas** leave a trail of slippery peels. **Dead Week** makes the crowd alternate between sleepwalking and panic. Pickups last ten seconds.
-- Every 20–40 seconds, look out for a class dismissal, Admit Weekend, Finals Week, bike theft, fountain hopping or Big Game. The Late to Class race stays clear of events, ramps and pickups.
+- The top HUD names each active event. Every 20–40 seconds, look out for a class dismissal, Admit Weekend, Finals Week, bike theft, fountain hopping or Big Game. The Late to Class race stays clear of events, ramps and pickups.
 - Open **Garage** beside Late to Class on the title screen or from the pause menu to change bikes. Start with the rusty frosh bike. Score 3,000 in a ride for the road bike, reach 10× for the tandem or land three flips in one ride for the unicycle. All four have the same handling.
 
 ## Challenge friends

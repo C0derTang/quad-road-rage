@@ -305,6 +305,7 @@ function relocate(x, y, angle) {
   g.effects = []
   refreshLanes()
   for (let i = 0; i < Crowds.population.initial; i++) g.people.push(spawn(i % 4 === 0))
+  Crowds.routeBikes(g, true)
   // Crossing traffic on the east approach to the Main Quad.
   if (Math.hypot(x - 200, y + 155) < 88) {
     const walkers = g.people.filter((b) => !b.bike)
@@ -695,7 +696,7 @@ function drive(dt) {
 }
 function effect(x, y, type, vx, vy, life, text = '', color = gold) {
   // One popup per kind. Bank a burst of hits into a single rising number.
-  if (['points', 'bang'].includes(type)) {
+  if (['points', 'word', 'bang'].includes(type)) {
     const previous = game.effects.findIndex((e) => e.type === type)
     if (previous >= 0) {
       const [old] = game.effects.splice(previous, 1)
@@ -743,6 +744,9 @@ function hit(b, dx, dy) {
   effect(b.x, b.y, pick(['hat', 'bag']), -b.spin * 4, 3, 0.85)
   if (b.bike) effect(b.x, b.y, 'wheel', b.spin * 5, 3, 0.73)
   effect(b.x, b.y, 'points', 0, 0, 0.77, '+' + points)
+  if (drift) effect(b.x, b.y, 'word', 0, 0, 0.62, 'DRIFT!')
+  else if (g.combo === 1 || g.combo % 3 === 0)
+    effect(b.x, b.y, 'word', 0, 0, 0.48, pick(['BONK!', 'POW!', 'WHAM!']))
   if (b.bike) g.stats.bikers++
   Replay.mark(g, g.combo + (drift ? 2 : 0))
   Crowds.hit(g, b)
@@ -857,7 +861,7 @@ function updateNPC(b, dt) {
       if (Math.abs(delta) < 0.06) b.route = null
     }
     predictCrossing(b, x, y, d)
-    if (b.turn <= 0 && d > 22) {
+    if (!b.lane && b.turn <= 0 && d > 22) {
       const lane = g.lanes.find((l) => Math.abs(l.x - b.x) < 1.2 && Math.abs(l.y - b.y) < 1.2)
       if (lane) {
         b.angle = lane.angle
@@ -892,6 +896,7 @@ function updateNPC(b, dt) {
       g.combo = 0
       g.shake = 7
       tone(200, 61, 0.38, 0.28, 'sawtooth')
+      effect(b.x, b.y, 'word', 0, 0, 0.65, b.role === 'thief' ? 'YOINK!' : 'BUSTED!')
       Object.assign(b, spawn(true))
       return
     }
@@ -909,7 +914,7 @@ function updateNPC(b, dt) {
       g.near++
       if (g.chain > 0) g.chain = Math.min(CHAIN, g.chain + 0.5)
       g.score += 25
-      effect(b.x, b.y, 'points', 0, 0, 0.65, '+25', '#7ffffd')
+      effect(b.x, b.y, 'points', 0, 0, 0.65, 'CLOSE! +25', '#7ffffd')
       tone(420, 1060, 0.16, 0.12)
     }
   }
@@ -989,11 +994,14 @@ function hud() {
       localStorage.setItem('quad.free.best', best)
     } catch {}
   }
+  const eventName = g.event?.name || ''
+  const showTarget = g.daily || (g.invite && !g.beaten)
   for (const [id, value] of Object.entries({
     score: digits(g.score),
     hits: String(g.hits),
     combo: Math.max(1, g.combo) + '×',
-    timer: Friends.hud(g),
+    routeLabel: eventName && !showTarget ? '' : Friends.hud(g),
+    eventName,
   })) {
     if ($(id).textContent !== value) $(id).textContent = value
   }
@@ -1027,7 +1035,7 @@ function render() {
   ctx.clearRect(0, 0, W, H)
   Guide.radar(g)
   for (const e of g.effects) {
-    if (!['points', 'bang'].includes(e.type)) continue
+    if (!['points', 'word', 'bang'].includes(e.type)) continue
     if (!e.screen) e.screen = World.project(e.x, 1.8, e.y)
     if (!e.screen) continue
     const [x, y] = e.screen,
@@ -1046,7 +1054,9 @@ function render() {
       ctx.strokeStyle = '#fa5624'
       ctx.lineWidth = 6
       ctx.stroke()
-    } else label(e.text, clamp(x - 86, 80, W - 80), y - 90 + 55 * k, 20 + 5 * k, e.color, -0.06)
+    } else if (e.type === 'word')
+      label(e.text, clamp(x + 98, 78, W - 78), y - 92 + 31 * k, 25, 'white', -0.14)
+    else label(e.text, clamp(x - 86, 80, W - 80), y - 90 + 55 * k, 20 + 5 * k, e.color, -0.06)
     ctx.globalAlpha = 1
   }
   if (p.speed > 20) {

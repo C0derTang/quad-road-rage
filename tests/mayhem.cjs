@@ -159,7 +159,12 @@ async function check() {
         game.elapsed = game.nextEvent
         Crowds.tick(game, 0.01)
         events.add(game.event.type)
-        check(!game.notice, 'Unexpected event announcement')
+        hud()
+        check(
+          game.event.name && $('eventName').textContent === game.event.name,
+          'Event missing from HUD',
+        )
+        check(!game.notice, 'Unexpected bottom banner')
         if (game.event.type === 'theft') {
           check(
             game.people.some((b) => b.role === 'thief' && b.angry),
@@ -172,10 +177,43 @@ async function check() {
         [...events].sort().join() === 'big,class,finals,fountain,theft,tour',
         'Incomplete event cycle',
       )
+      game.elapsed = game.event.until
+      Crowds.tick(game)
+      hud()
+      check(
+        !$('eventName').textContent && $('routeLabel').textContent === 'Main Quad',
+        'Event did not clear',
+      )
       start('late')
       game.elapsed = 60
       Crowds.tick(game, 0.01)
       check(!game.event && !game.ramps.length && !game.pickups.length, 'Free Ride extras in race')
+
+      // Test both roads and directions, including a continuous ride off the Oval.
+      for (const [x, y, angle, steps] of [
+        [0, -402, Math.PI / 2, 2100],
+        [0, -35, -Math.PI / 2, 720],
+        [-85, -173, 0, 800],
+        [85, -173, Math.PI, 800],
+      ]) {
+        start('free', { x, y, angle })
+        game.nextEvent = Infinity // Keep Admit Weekend separate from regular traffic.
+        keys.add('KeyW')
+        let riders = 0,
+          bikes = 0
+        const directions = new Set()
+        advance(steps, (g) => {
+          if (g.player.y < -185 || g.elapsed < 1.5) return
+          for (const b of g.people) {
+            if (!b.bike || b.air > 0) continue
+            bikes++
+            if ((Math.abs(b.x) < 5 && b.y < -26 && b.y > -190) || Math.abs(b.y + 173.5) < 4) riders++
+            if (b.lane) directions.add(b.lane.dir)
+          }
+        })
+        check(riders > bikes / 2 && directions.size === 2, 'Missing two-way traffic at ' + [x, y])
+        check(!game.people.some((b) => b.group), 'Tour spawned on the bike route')
+      }
 
       // Long chains affect score without triggering special effects or banners.
       const chain = runUp(0, 0)
@@ -201,10 +239,12 @@ async function check() {
             chain.effects.some((e) => e.type === 'paper'),
             'No flying papers',
           )
+        const words = chain.effects.filter((e) => e.type === 'word')
         check(
-          !chain.effects.some((e) => e.type === 'fire' || e.type === 'word'),
-          'Unexpected hit effect',
+          words.length === 1 && ['BONK!', 'POW!', 'WHAM!'].includes(words[0].text),
+          'Missing or stacked impact words',
         )
+        check(!chain.effects.some((e) => e.type === 'fire'), 'Unexpected tire flames')
         check(
           !chain.notice && !chain.bus && !chain.meltdown && !chain.slow && !chain.player.giant,
           'Unexpected combo reward',
@@ -249,7 +289,7 @@ async function check() {
 
     assert.deepEqual(errors, [])
     console.log(
-      'Passed stunts, obstacles, pickups, campus events, 50-hit combo, unlocks and seeded daily runs',
+      'Passed stunts, obstacles, pickups, campus events, Oval traffic, impact words, 50-hit combo, unlocks and seeded daily runs',
     )
   } finally {
     await browser.close()
