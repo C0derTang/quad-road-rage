@@ -102,12 +102,15 @@
         >USGS · NAIP</a
       >
     </div>
-    <div id="lesson" class="panel">
-      <div>
-        <b id="step"></b>
-        <p id="task"></p>
+    <div id="lesson" class="panel" hidden>
+      <div class="tip">
+        <div id="steps" aria-hidden="true"></div>
+        <div role="status" aria-atomic="true">
+          <b id="step"></b>
+          <p id="task"></p>
+        </div>
       </div>
-      <button id="skip">Skip</button>
+      <button id="skip" aria-label="Skip tutorial" aria-keyshortcuts="X">Skip</button>
     </div>
     <section id="mapPage">
       <div id="mapTop">

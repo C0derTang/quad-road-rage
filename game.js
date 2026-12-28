@@ -172,7 +172,7 @@ function raceGuide(g) {
   const text =
     'GATE ' + (g.gate + 1) + '/' + g.track.gates.length + '   ' + Math.ceil(Math.hypot(dx, dy)) + ' M'
   label(text, W / 2, y, 16, gold)
-  if (!g.started) {
+  if (!g.started && !g.coach) {
     const hintY = W < H ? H * 0.36 : H * 0.27
     label(
       touch ? 'BOOST THROUGH THE GOLD GATES' : 'HOLD SHIFT TO RACE',
@@ -192,7 +192,7 @@ function raceGuide(g) {
     )
   }
 }
-function start(mode = 'free', place = Campus.landmarks[0]) {
+function start(mode = 'free', place = Campus.landmarks[0], replayLessons = false) {
   unlock()
   if (!$('world').getContext('webgl2', { antialias: true })) {
     $('unsupported').hidden = false
@@ -225,13 +225,20 @@ function start(mode = 'free', place = Campus.landmarks[0]) {
     bell: 0,
     skid: 0,
     spawn: 0,
-    lesson: 0,
-    lessonTime: 0,
+    coach: null,
   }
   changeState('play')
-  if (mode === 'tutorial') lesson(0)
-  else if (game.track) relocate(game.track.x, game.track.y, game.track.angle)
-  else relocate(place.x, place.y, place.angle)
+  beginLessons(replayLessons)
+  if (game.track) relocate(game.track.x, game.track.y, game.track.angle)
+  else if (game.coach && mode === 'free' && place === Campus.landmarks[0]) {
+    // A long straight across the courtyard gives a first-time rider room
+    // to accelerate and skid before reaching the far colonnade.
+    relocate(-76, 0, 0)
+    openingCrowd()
+  } else {
+    relocate(place.x, place.y, place.angle)
+    if (place === Campus.landmarks[0]) openingCrowd()
+  }
   hud()
   render()
   last = performance.now()
@@ -265,7 +272,7 @@ function relocate(x, y, angle) {
   g.cue = null
   g.view = angle
   g.camDist = 0
-  g.flyover = g.track || g.mode === 'tutorial' ? 0 : 1
+  g.flyover = g.track || g.coach ? 0 : 1
   g.bearing = 0
   g.tilt = 0.79
   g.range = 78
@@ -274,7 +281,6 @@ function relocate(x, y, angle) {
   g.marks = []
   g.effects = []
   refreshLanes()
-  if (g.mode === 'tutorial') return
   for (let i = 0; i < 72; i++) g.people.push(spawn(i % 4 === 0))
   // Crossing traffic on the east approach to the Main Quad.
   if (Math.hypot(x - 200, y + 155) < 88) {
@@ -293,16 +299,22 @@ function relocate(x, y, angle) {
       })
     }
   }
-  if (Math.abs(x) < 2 && y === -21) {
-    for (let i = 0; i < 4; i++) {
-      const b = g.people[i]
-      b.x = rand(-0.4, 0.4)
-      b.y = y + 12 + i * 9
-      b.angle = -Math.PI / 2
-      b.cool = 4
-      b.speed = 1.3
-      b.phone = !b.bike
-    }
+}
+// Line up the first combo with the starting direction, keeping the crowd
+// stationary until the player moves so there is time to read the first tip.
+function openingCrowd() {
+  const { player: p, people } = game
+  for (let i = 0; i < 4; i++) {
+    const b = people[i],
+      distance = 12 + i * 9,
+      offset = rand(-0.4, 0.4)
+    b.x = p.x + Math.cos(p.angle) * distance - Math.sin(p.angle) * offset
+    b.y = p.y + Math.sin(p.angle) * distance + Math.cos(p.angle) * offset
+    b.angle = p.angle + Math.PI
+    b.cool = 4
+    b.speed = 1.3
+    b.phone = !b.bike
+    b.waitForRider = !!game.coach
   }
 }
 function refreshLanes() {
@@ -312,82 +324,140 @@ function refreshLanes() {
   g.lanes = Campus.localLanes(g.originX, g.originY, 115)
 }
 const touch = matchMedia('(pointer: coarse)').matches
+// Coaching observes a live ride. It never replaces the rider, resets the
+// crowd or takes ownership of the controls, even at the last step.
 const lessons = [
-  ['Pedal', touch ? 'Push the stick up to ride forward.' : 'Hold W or ↑ to pedal forward.'],
-  ['Steer', touch ? 'Drag the stick left or right while riding.' : 'Hold W and steer with A or D.'],
-  ['Boost', touch ? 'Hold Boost as long as you like.' : 'Hold Shift for unlimited boost.'],
-  [
-    'Drift',
-    touch
-      ? 'Pedal, then hold Drift while moving.'
-      : 'Get moving, then hold Space to skid through a turn.',
-  ],
-  [
-    'Combo',
-    touch
-      ? 'Ride straight through two targets in 3 seconds.'
-      : 'Hold W. Hit two targets within 3 seconds.',
-  ],
-  ['Ready!', 'More chaos brings angry riders. Avoid being caught from behind.'],
+  {
+    id: 'pedal',
+    title: 'Pedal',
+    duration: 0.25,
+    hint: touch ? 'Push the stick up to ride.' : 'Hold W or ↑ to ride.',
+    test: (p) => p.pedaling && p.speed > 3,
+  },
+  {
+    id: 'steer',
+    title: 'Steer',
+    duration: 0.16,
+    hint: touch ? 'Slide the stick left or right.' : 'Turn with A / D or ← / →.',
+    test: (p) => Math.abs(p.turn) > 0.22,
+  },
+  {
+    id: 'boost',
+    title: 'Boost',
+    duration: 0.22,
+    hint: touch ? 'Hold Boost for extra speed.' : 'Hold Shift for unlimited boost.',
+    test: (p) => p.boosting,
+  },
+  {
+    id: 'drift',
+    title: 'Drift',
+    duration: 0.12,
+    hint: touch ? 'Hold Drift while moving.' : 'Hold Space while moving to skid.',
+    test: (p) => p.braking && p.speed > 3,
+  },
+  {
+    id: 'combo',
+    title: 'Combo',
+    duration: 0,
+    hint: 'Hit two people within 3 seconds.',
+    test: (_, g) => g.maxCombo >= 2,
+  },
 ]
-function lesson(n) {
-  const g = game
-  g.lesson = n
-  g.lessonTime = 0
-  g.progress = 0
-  g.combo = 0
-  g.chain = 0
-  const [title, text] = lessons[n]
-  $('step').textContent = n === 5 ? title : n + 1 + '/5  ' + title
-  $('task').textContent = text
-  $('skip').textContent = n === 5 ? 'Free Ride' : 'Skip'
-  if (n === 5) {
-    g.player.vx = g.player.vy = g.player.speed = 0
-    return
+const lessonKey = 'quad.tutorial.v1'
+let learned = new Set()
+try {
+  const saved = JSON.parse(localStorage.getItem(lessonKey))
+  if (Array.isArray(saved)) learned = new Set(saved.filter((id) => lessons.some((l) => l.id === id)))
+} catch {}
+function saveLessons(ids) {
+  learned = new Set(ids)
+  try {
+    localStorage.setItem(lessonKey, JSON.stringify([...learned]))
+  } catch {}
+}
+function beginLessons(replay) {
+  const done = replay ? new Set() : new Set(learned)
+  $('lesson').hidden = true
+  delete document.body.dataset.tip
+  if (lessons.every((l) => done.has(l.id))) return
+  game.coach = {
+    done,
+    held: lessons.map(() => 0),
+    bars: lessons.map(() => document.createElement('i')),
+    step: 0,
+    delay: 0,
+    stuck: 0,
+    recovery: false,
   }
-  relocate(0, -22, Math.PI / 2)
-  if (n === 4) {
-    for (let i = 0; i < 3; i++) {
-      g.people.push({
-        ...spawn(false),
-        x: 0,
-        y: -11 + i * 10,
-        angle: Math.PI / 2,
-        speed: 0,
-        phone: true,
-        cool: 999,
-      })
-    }
+  $('steps').replaceChildren(...game.coach.bars)
+  $('skip').textContent = touch ? 'Skip' : 'Skip [X]'
+  $('lesson').hidden = false
+  nextLesson(game.coach)
+}
+function nextLesson(c) {
+  c.step = lessons.findIndex((l) => !c.done.has(l.id))
+  c.stuck = 0
+  c.recovery = false
+  const current = lessons[c.step]
+  document.body.dataset.tip = current?.id ?? 'done'
+  $('step').textContent = current
+    ? c.step + 1 + '/' + lessons.length + '   ' + current.title
+    : lessons.length + '/' + lessons.length + '   All set!'
+  $('task').textContent = current?.hint ?? 'Tutorial complete. Keep riding!'
+  $('skip').hidden = !current
+  if (!current) c.delay = 2
+  for (const [i, bar] of c.bars.entries()) {
+    bar.className = c.done.has(lessons[i].id) ? 'done' : i === c.step ? 'current' : ''
   }
+}
+function closeLessons() {
+  if (!game?.coach) return
+  saveLessons(lessons.map((l) => l.id))
+  game.coach = null
+  $('lesson').hidden = true
+  delete document.body.dataset.tip
 }
 function coach(dt) {
   const g = game,
+    c = g.coach,
     p = g.player
-  g.lessonTime += dt
-  if (g.lesson === 5) return
-  if (g.advance) {
-    g.advance -= dt
-    if (g.advance <= 0) {
-      g.advance = 0
-      lesson(g.lesson + 1)
-    }
+  if (c.step < 0) {
+    c.delay -= dt
+    if (c.delay <= 0) closeLessons()
     return
   }
-  const success = [
-    p.speed > 6 && p.pedaling,
-    p.speed > 4 && Math.abs(p.turn) > 0.22,
-    p.boosting,
-    p.braking && p.speed > 3,
-    g.combo >= 2,
-  ][g.lesson]
-  if (success) g.progress += dt
-  if (g.progress >= [0.36, 0.22, 0.33, 0.16, 0.005][g.lesson]) {
-    $('step').textContent = 'Nice!'
-    $('task').textContent = lessons[g.lesson][0] + ' complete'
-    g.advance = 0.58
+  // Count actions in any order, including a combo earned while learning
+  // to pedal. Completed segments survive pausing, travel and reloads.
+  for (const [i, l] of lessons.entries()) {
+    if (c.done.has(l.id) || !l.test(p, g)) continue
+    c.held[i] += dt
+    if (c.held[i] < l.duration) continue
+    c.done.add(l.id)
+    c.bars[i].className = 'done'
+    if (!learned.has(l.id)) saveLessons([...learned, l.id])
+  }
+  if (c.delay > 0) {
+    c.delay -= dt
+    if (c.delay <= 0) nextLesson(c)
+    return
+  }
+  const current = lessons[c.step]
+  if (c.done.has(current.id)) {
+    $('step').textContent = current.title + ' complete!'
+    document.body.dataset.tip = 'success'
+    c.delay = 0.55
     bell()
-  } else if (Math.abs(p.x) > 32 || p.y > 26 || p.y < -32 || g.lessonTime > 14) {
-    lesson(g.lesson)
+    return
+  }
+  c.stuck = (p.pedaling || p.boosting) && p.speed < 3 ? c.stuck + dt : 0
+  if (!c.recovery && c.stuck > 0.65) {
+    c.recovery = true
+    $('task').textContent = touch
+      ? 'Release Boost. Pull down and turn.'
+      : 'Release Shift. Back up with S and turn.'
+  } else if (c.recovery && p.speed > 3) {
+    c.recovery = false
+    $('task').textContent = current.hint
   }
 }
 function pause() {
@@ -478,6 +548,7 @@ function spawn(bike, angry = false, far = false) {
     x,
     y,
     angle,
+    waitForRider: false,
     bike,
     angry,
     phone,
@@ -640,7 +711,7 @@ function hit(b, dx, dy) {
 function predictCrossing(b, dx, dy, d) {
   const g = game,
     p = g.player
-  if (g.mode === 'tutorial' || b.cool > 0 || p.speed < 5 || d > 39 || d < 2) return
+  if (b.cool > 0 || p.speed < 5 || d > 39 || d < 2) return
   const vx = p.vx - Math.cos(b.angle) * b.speed,
     vy = p.vy - Math.sin(b.angle) * b.speed
   const eta = -(dx * vx + dy * vy) / Math.max(1, vx * vx + vy * vy)
@@ -693,6 +764,10 @@ function soundCrossing(g) {
 function updateNPC(b, dt) {
   const g = game,
     p = g.player
+  if (b.waitForRider) {
+    if (g.coach && p.speed < 1) return
+    b.waitForRider = false
+  }
   if (b.air > 0) {
     b.x += dt * b.vx
     b.y += dt * b.vy
@@ -800,11 +875,6 @@ function update(dt) {
   if (!g.chain) g.combo = 0
   g.bell -= dt
   g.spawn -= dt
-  if (g.mode === 'tutorial' && g.lesson === 5) {
-    g.effects = []
-    g.people = []
-    return
-  }
   drive(dt)
   if (g.track) {
     if (g.player.speed > 0) g.started = true
@@ -813,7 +883,7 @@ function update(dt) {
   if (Math.hypot(g.player.x - g.originX, g.player.y - g.originY) > 25) refreshLanes()
   let chasing = 0
   for (let b of g.people) {
-    if (g.mode !== 'tutorial' && Math.hypot(g.player.x - b.x, g.player.y - b.y) > 117)
+    if (Math.hypot(g.player.x - b.x, g.player.y - b.y) > 117)
       Object.assign(b, spawn(b.bike, false, true))
     updateNPC(b, dt)
     if (b.angry && b.air <= 0) chasing++
@@ -821,8 +891,8 @@ function update(dt) {
   soundCrossing(g)
   g.heat = Math.max(0, g.heat - dt * (g.chain ? 0.9 : 3.7))
   g.level = Math.min(5, Math.floor(g.heat / 19))
-  if (g.mode === 'tutorial') coach(dt)
-  if (g.mode !== 'tutorial' && chasing < g.level && g.spawn <= 0) {
+  if (g.coach) coach(dt)
+  if (chasing < g.level && g.spawn <= 0) {
     const b = g.people.find(
       (b) => b.bike && !b.angry && b.air <= 0 && Math.hypot(b.x - g.player.x, b.y - g.player.y) > 35,
     )
@@ -851,11 +921,9 @@ function hud() {
     combo: Math.max(1, g.combo) + '×',
     timer: g.track
       ? raceTime(g.race)
-      : g.mode === 'tutorial'
-        ? 'Practice'
-        : g.mode === 'free'
-          ? Campus.district(g.player.x, g.player.y)
-          : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'),
+      : g.mode === 'free'
+        ? Campus.district(g.player.x, g.player.y)
+        : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'),
   })) {
     if ($(id).textContent !== value) $(id).textContent = value
   }
@@ -888,7 +956,7 @@ function render() {
     p = g.player
   World.render(g)
   ctx.clearRect(0, 0, W, H)
-  if (g.mode !== 'tutorial') Guide.radar(g)
+  Guide.radar(g)
   for (const e of g.effects) {
     if (!['points', 'word', 'alarm', 'bang'].includes(e.type)) continue
     if (!e.screen) e.screen = World.project(e.x, 1.8, e.y)
@@ -925,28 +993,17 @@ function render() {
       ctx.stroke()
     }
   }
-  if (g.combo >= 2 && g.chain > 0 && g.mode !== 'tutorial') {
+  if (g.combo >= 2 && g.chain > 0) {
     label(
       g.combo + '× COMBO',
       W / 2,
-      H * (g.track ? 0.246 : 0.21),
+      H * (g.coach && W < H ? 0.405 : g.track ? 0.246 : 0.21),
       24 + Math.max(0, g.chain - 2.76) * 47,
       gold,
       -0.08,
     )
   }
   if (g.track) raceGuide(g)
-  else if (g.elapsed < 2 && g.mode !== 'tutorial' && p.speed < 1) {
-    ctx.globalAlpha = clamp((2 - g.elapsed) * 3, 0, 1)
-    label(
-      touch ? 'PUSH UP TO RIDE' : 'W TO PEDAL   A / D TO STEER',
-      W / 2,
-      H * (touch && W < H ? 0.36 : 0.27),
-      Math.min(18, W / 21),
-      gold,
-    )
-    ctx.globalAlpha = 1
-  }
 }
 let last = 0
 function frame(now) {
@@ -985,8 +1042,8 @@ $('full').onclick = fullscreen
 $('start').onclick = () => start()
 $('late').onclick = () => start('late')
 $('round').onclick = () => start('round')
-$('learn').onclick = () => start('tutorial')
-$('skip').onclick = () => start()
+$('learn').onclick = () => start('free', Campus.landmarks[0], true)
+$('skip').onclick = closeLessons
 $('explore').onclick = Guide.open
 $('sound').onclick = toggleSound
 $('pauseBtn').onclick = pause
@@ -1004,7 +1061,7 @@ window.addEventListener('keydown', (e) => {
     }
     return
   }
-  if (e.code === 'Tab' && state === 'play' && game.mode !== 'tutorial') {
+  if (e.code === 'Tab' && state === 'play') {
     e.preventDefault()
     if (!e.repeat) Guide.open()
     return
@@ -1018,6 +1075,10 @@ window.addEventListener('keydown', (e) => {
     return
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
   if (e.repeat) return
+  if (e.code === 'KeyX' && state === 'play' && game.coach) {
+    closeLessons()
+    return
+  }
   if (e.code === 'KeyC' && state === 'play') {
     toggleView()
   }
@@ -1031,7 +1092,7 @@ window.addEventListener('keydown', (e) => {
     if (state === 'paused' && e.code === 'Enter') resume()
     else if ((state === 'play' || state === 'paused') && e.code === 'KeyR') start(game.mode)
     else if (state === 'over') start(game.mode)
-    else if (state !== 'play' || (game.mode === 'tutorial' && game.lesson === 5)) start()
+    else if (state === 'title') start()
   }
   if (state === 'play') keys.add(e.code)
 })

@@ -6,7 +6,11 @@ Ride through Stanford’s Main Quad, drift past Memorial Church and chase a high
 
 ![Flying over Main Quad, the Oval, Hoover Tower and Engineering Quad](art/ride.gif)
 
-Press **Enter** to start Free Ride in Main Quad. Press **C** for a flyover. Drag across the scene to orbit the bike and scroll to zoom. Press **C** again to return to the road.
+Press **Enter** to start Free Ride in Main Quad. On your first ride, five short tips appear while you play. The game counts moves in any order, including combos you land before the combo tip appears. You keep your speed, score and position between steps.
+
+Press **X** or tap **Skip** to dismiss the tips. This browser remembers completed steps and skips. Choose **Tutorial** from the main menu to replay the tips on a fresh Free Ride.
+
+Press **C** for a flyover. Drag across the scene to orbit the bike and scroll to zoom. Press **C** again to return to the road.
 
 ## Choose a ride
 
@@ -14,7 +18,7 @@ Press **Enter** to start Free Ride in Main Quad. Press **C** for a flyover. Drag
 - **Campus Map** lets you start Free Ride at a landmark or a custom pin.
 - **75s Round** gives you 75 seconds to set a high score. Pedal through the first line of riders, then turn before you reach the church.
 - **Late to Class** starts near Hoover Tower. Swing into Main Quad, ride through both archways, then sprint west to Engineering Quad. Clear 13 gates in 33 seconds for gold or 42 for silver. The clock starts when you move. Your fastest finish is saved locally. Fast travel is disabled during the race.
-- **Tutorial** lets you practice pedaling, steering, boosting, drifting and landing a combo. Finish or skip the lessons to enter Free Ride.
+- **Tutorial** starts you facing across Main Quad with room to practice pedaling, steering, boosting, drifting and landing a combo. The prompts disappear when you finish and the ride continues.
 
 ## Controls
 
@@ -26,6 +30,7 @@ Press **Enter** to start Free Ride in Main Quad. Press **C** for a flyover. Drag
 | S / ↓ | Brake and back up |
 | Space | Hold through a turn to skid. Release to regain grip. |
 | Shift | Hold for unlimited boost, up to 108 km/h. Release the handbrake to boost again immediately. |
+| X | Dismiss the tutorial and keep riding |
 | Tab | Open or close the campus map during a ride |
 | C | Switch between the chase camera and an aerial view, or exit orbit |
 | Drag the scene | Orbit the rider and tilt the camera |
@@ -70,7 +75,7 @@ The survey dates to April 2020 and the aerial image to 2022. Newer buildings and
 
 The game uses a local [Three.js](https://threejs.org/) bundle for WebGL rendering, Canvas for map and HUD graphics, and Web Audio for synthesized effects. The [Three.js MIT license](vendor/three-LICENSE.txt) and [map data credits and conversion instructions](data/README.md) are included.
 
-The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It plays the tutorial, tests scoring and round transitions, and verifies sustained boost, immediate boost after drifting, the church texture, the Late to Class record, the Free Ride default, survey coverage, terrain elevation, orbit controls, map travel and the playable boundary. It also steers through all 13 gates, checks bike lean and curb hops, and verifies left and right audio cues and mute behavior.
+The optional browser test needs Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It checks automatic first-ride tips, continuous play, saved progress, skipping, replay, scoring and round transitions, and verifies sustained boost, immediate boost after drifting, the church texture, the Late to Class record, the Free Ride default, survey coverage, terrain elevation, orbit controls, map travel and the playable boundary. It also steers through all 13 gates, checks bike lean and curb hops, and verifies left and right audio cues and mute behavior.
 
 ## Campus photo references
 

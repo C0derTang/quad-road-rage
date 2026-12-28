@@ -185,7 +185,7 @@ const Guide = (() => {
       close()
       return
     }
-    if (state === 'over' || (state !== 'title' && game.mode === 'tutorial')) return
+    if (state === 'over') return
     lastState = state
     init()
     changeState('map')
