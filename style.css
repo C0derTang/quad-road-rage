@@ -446,8 +446,8 @@ body:is([data-state='over'], [data-state='paused']) header {
   }
   #branding .action {
     position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
+    inset-inline: 0;
+    width: max-content;
     top: 78%;
     font-size: 5.8vw;
     white-space: nowrap;
@@ -990,6 +990,21 @@ h1 {
 }
 #start:disabled {
   cursor: progress;
+}
+@keyframes free-ride-pulse {
+  0%, 12%, 88%, 100% {
+    scale: 1;
+    filter: brightness(1) drop-shadow(0 0 0 transparent);
+  }
+  50% {
+    scale: 1.055;
+    filter: brightness(1.1) drop-shadow(0 0 0.32em #ffda39cc);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body[data-state='title'] #start:enabled {
+    animation: free-ride-pulse 1.6s ease-in-out infinite;
+  }
 }
 #osm {
   position: fixed;
