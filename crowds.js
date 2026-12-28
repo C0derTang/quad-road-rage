@@ -3,6 +3,7 @@
 // Campus traffic belongs to the simulation. No wall timers or render-time
 // randomness, so a daily ride starts with the same cast and event order.
 const Crowds = (() => {
+  const population = { initial: 60, normalLimit: 68, eventLimit: 92, group: 5, eventGroup: 16 }
   const events = ['class', 'tour', 'finals', 'theft', 'fountain', 'big']
   function init(g) {
     g.event = null
@@ -94,7 +95,7 @@ const Crowds = (() => {
         y = b.y - p.y
       return x * x + y * y > 60 * 60 || x * u + y * v < -16
     })
-    const cols = count > 12 ? 5 : 3
+    const cols = count === population.eventGroup ? 4 : 3
     for (let i = 0; i < count; i++) {
       const ahead = distance + Math.floor(i / cols) * 2.1 + rand(-0.4, 0.4)
       const side = shift + ((i % cols) - (cols - 1) / 2) * 1.52 + rand(-0.22, 0.22)
@@ -104,7 +105,11 @@ const Crowds = (() => {
         continue
       let b = candidates.pop()
       if (!b) {
-        if (g.people.length >= (count > 12 ? 112 : 80)) return
+        if (
+          g.people.length >=
+          (count === population.eventGroup ? population.eventLimit : population.normalLimit)
+        )
+          return
         b = spawn(false)
         g.people.push(b)
       } else person(b)
@@ -146,7 +151,7 @@ const Crowds = (() => {
       thief.role = 'thief'
       thief.angle = Math.atan2(g.player.y - thief.y, g.player.x - thief.x)
       if (b) Object.assign(b, thief)
-      else if (g.people.length < 112) g.people.push(thief)
+      else if (g.people.length < population.eventLimit) g.people.push(thief)
     }
   }
 
@@ -157,7 +162,8 @@ const Crowds = (() => {
       c.rider = g.player
       // The Huang lawn ends short of the usual boosted spawn distance.
       const huang = Campus.landmarks[3]
-      if (Math.hypot(huang.x - g.player.x, huang.y - g.player.y) < 2) pack(g, 'tour', 6, 17)
+      if (Math.hypot(huang.x - g.player.x, huang.y - g.player.y) < 2)
+        pack(g, 'tour', population.group, 17)
     }
     if (g.event && g.elapsed >= g.event.until) g.event = null
     if (g.elapsed >= g.nextEvent) begin(g)
@@ -179,20 +185,20 @@ const Crowds = (() => {
     }
     if (g.elapsed < c.packAt || (!type && g.player.speed < 4)) return
     if (type === 'class' || type === 'big' || type === 'tour') {
-      pack(g, type === 'big' ? 'fan' : type === 'tour' ? 'tour' : null, 20)
+      pack(g, type === 'big' ? 'fan' : type === 'tour' ? 'tour' : null, population.eventGroup)
       c.packAt = g.elapsed + 0.9
     } else {
       // Let a crowd clear naturally without deleting anyone close enough
       // to notice or replacing the active array during the tutorial.
-      for (let i = g.people.length - 1; i >= 80; i--) {
+      for (let i = g.people.length - 1; i >= population.normalLimit; i--) {
         const b = g.people[i]
         if (!b.bike && b.air <= 0 && Math.hypot(b.x - g.player.x, b.y - g.player.y) > 65)
           g.people.splice(i, 1)
       }
-      pack(g, random() < 0.55 ? 'tour' : null, 6)
+      pack(g, random() < 0.55 ? 'tour' : null, population.group)
       c.packAt = g.elapsed + rand(1.2, 1.8)
     }
   }
 
-  return { init, tick, person, move, hit }
+  return { population, init, tick, person, move, hit }
 })()

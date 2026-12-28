@@ -228,7 +228,6 @@ function start(mode = 'free', place = Campus.landmarks[0], replayLessons = false
     level: 0,
     elapsed: 0,
     shake: 0,
-    freeze: 0,
     bell: 0,
     skid: 0,
     spawn: 0,
@@ -301,11 +300,11 @@ function relocate(x, y, angle) {
   g.tilt = 0.79
   g.range = 78
   g.orbit = false
-  g.combo = g.chain = g.freeze = g.shake = 0
+  g.combo = g.chain = g.shake = 0
   g.marks = []
   g.effects = []
   refreshLanes()
-  for (let i = 0; i < 72; i++) g.people.push(spawn(i % 4 === 0))
+  for (let i = 0; i < Crowds.population.initial; i++) g.people.push(spawn(i % 4 === 0))
   // Crossing traffic on the east approach to the Main Quad.
   if (Math.hypot(x - 200, y + 155) < 88) {
     const walkers = g.people.filter((b) => !b.bike)
@@ -717,16 +716,14 @@ function hit(b, dx, dy) {
   const points = (b.angry ? 300 : b.bike ? 200 : 100) * g.combo * (drift ? 1.5 : 1)
   g.score += points
   g.heat = Math.min(100, g.heat + (b.bike ? 11 : 8))
-  g.shake = 9
-  g.freeze = 0.052
+  // Let the launched character carry the impact without interrupting the rider.
+  g.shake = Math.max(g.shake, 3)
   bonk()
   b.air = 1
   b.spin = pick([-1, 1])
   const a = Math.atan2(p.vy + dy * 10, p.vx + dx * 10) + rand(-0.62, 0.62)
   b.vx = Math.cos(a) * 12
   b.vy = Math.sin(a) * 12
-  p.vx *= 0.94
-  p.vy *= 0.94
   effect(b.x, b.y, 'bang', 0, 0, 0.2)
   const sparks = g.combo > 3 ? 7 : 13
   for (let i = 0; i < sparks; i++) {
@@ -1075,19 +1072,12 @@ function frame(now) {
   if (state === 'play') {
     const wallSeconds = Math.max(0, (now - previous) * 0.001)
     if (game.track && game.started) game.race += wallSeconds
-    let remaining = dt
-    if (game.freeze > 0) {
-      const stopped = Math.min(game.freeze, dt)
-      game.freeze -= stopped
-      remaining -= stopped
-    }
     // Small steps keep boosted bikes from tunneling through a crowd.
-    game.accumulator += remaining
-    while (game.accumulator >= 0.01 && game.freeze <= 0 && !game.dailyDone) {
+    game.accumulator += dt
+    while (game.accumulator >= 0.01 && !game.dailyDone) {
       update(0.01)
       game.accumulator -= 0.01
     }
-    if (game.freeze > 0) game.accumulator = 0
     hud()
     render()
     if (game.track && game.gate === game.track.gates.length) finishRace()

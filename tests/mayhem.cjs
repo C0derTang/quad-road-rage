@@ -34,6 +34,39 @@ async function check() {
     await page.keyboard.up('w')
     await page.waitForFunction(() => game.player.wheelie < 0.05)
 
+    // Exercise the real frame loop. A direct update() call would miss a
+    // pause introduced between physics steps by the animation scheduler.
+    const impacts = await page.evaluate(async () => {
+      start('free', { x: 0, y: 0, angle: 0 })
+      const g = game,
+        p = g.player
+      Object.assign(p, { speed: 30, vx: 30 })
+      g.people = g.people.slice(0, 8)
+      g.people.forEach((b, i) =>
+        Object.assign(b, {
+          x: 2 + 2 * i,
+          y: 0,
+          speed: 0,
+          cool: 5,
+        }),
+      )
+      g.crowd.packAt = 2
+      keys.add('ShiftLeft')
+      let previous = last,
+        seconds = 0
+      while (seconds < 0.6) {
+        const now = await new Promise(requestAnimationFrame)
+        seconds += clamp((now - previous) / 1000, 0, 0.08)
+        previous = now
+        if (g.hits) stickX = 0.04
+      }
+      return { hits: g.hits, distance: p.x, angle: p.angle, seconds, simulated: g.rideTime }
+    })
+    assert.ok(Math.abs(impacts.seconds - impacts.simulated) < 0.011, JSON.stringify(impacts))
+    assert.equal(impacts.hits, 8)
+    assert.ok(impacts.angle > 0.02, 'Steering failed during impacts')
+    assert.ok(impacts.distance >= 29.9 * impacts.simulated, 'Repeated hits slowed the bike')
+
     await page.evaluate(() => {
       const check = (condition, message) => {
         if (!condition) throw Error(message)

@@ -149,8 +149,8 @@ const Friends = (() => {
     return path
   }
   function sample(run, p, t) {
-    // Late to Class uses a wall clock, which can skip a few samples during
-    // a hit stop. Fill those gaps without shifting the rest of the replay.
+    // Late to Class uses a wall clock. Fill gaps after a slow frame
+    // without shifting the rest of the replay.
     while (t + 1e-6 >= run.path.length * run.stride) {
       if (run.path.length === maxSamples) {
         run.path = run.path.filter((_, i) => !(i % 2))
