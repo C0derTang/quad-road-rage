@@ -1018,3 +1018,16 @@ body[data-mode='rush'] #timer {
   line-height: 2.45;
   height: 2.5em;
 }
+@media (pointer: coarse) and (orientation: portrait) and (max-height: 740px) {
+  #osm {
+    top: calc(16% + clamp(72px, 12vh, 128px) + 9px);
+  }
+  #place {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (max-width: 390px) {
+  #boost div {
+    width: 3.25em;
+  }
+}
