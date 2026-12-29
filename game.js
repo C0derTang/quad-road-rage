@@ -28,6 +28,8 @@ let state = 'title',
 let W,
   H,
   scale,
+  headerTop,
+  touchBoost = false,
   stickX = 0,
   stickY = 0
 try {
@@ -105,15 +107,25 @@ function resize() {
   scale = clamp(Math.min(innerWidth / 1020, innerHeight / 625), 0.65, 2.4)
   W = canvas.width = Math.round(innerWidth / scale)
   H = canvas.height = Math.round(innerHeight / scale)
+  headerTop = document.querySelector('header').offsetTop
   ctx.imageSmoothingEnabled = false
   World.resize()
   if (game && state !== 'title') {
     render()
   }
 }
+function setTouchBoost(enabled) {
+  touchBoost = enabled
+  $('boostKey').setAttribute('aria-pressed', String(enabled))
+}
+function wantsBoost() {
+  // Pulling back overrides cruise speed until the rider releases the stick.
+  return keys.has('ShiftLeft') || keys.has('ShiftRight') || (touchBoost && stickY < 0.3)
+}
 function changeState(next) {
   state = document.body.dataset.state = next
   keys.clear()
+  setTouchBoost(false)
   stickX = stickY = 0
   $('pad').firstElementChild.style.transform = ''
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
@@ -173,12 +185,12 @@ function raceGuide(g) {
   if (!gate) return
   const dx = gate.x - g.player.x,
     dy = gate.y - g.player.y
-  const y = Math.max(83, H * 0.153)
+  const y = Math.max(83, H * 0.153, (headerTop + 56) / scale)
   const text =
     'GATE ' + (g.gate + 1) + '/' + g.track.gates.length + '   ' + Math.ceil(Math.hypot(dx, dy)) + ' M'
   label(text, W / 2, y, 16, gold)
   if (!g.started && !g.coach) {
-    const hintY = W < H ? H * 0.36 : H * 0.27
+    const hintY = Math.max(y + 34, H * (W < H ? 0.36 : 0.27))
     label(
       touch ? 'BOOST THROUGH THE GOLD GATES' : 'HOLD SHIFT TO RACE',
       W / 2,
@@ -369,7 +381,7 @@ const lessons = [
     id: 'boost',
     title: 'Boost',
     duration: 0.22,
-    hint: touch ? 'Hold Boost for extra speed.' : 'Hold Shift for unlimited boost.',
+    hint: touch ? 'Tap Boost to turn it on or off.' : 'Hold Shift for unlimited boost.',
     test: (p) => p.boosting,
   },
   {
@@ -477,7 +489,7 @@ function coach(dt) {
   if (!c.recovery && c.stuck > 0.65) {
     c.recovery = true
     $('task').textContent = touch
-      ? 'Release Boost. Pull down and turn.'
+      ? 'Pull the stick down and turn.'
       : 'Release Shift. Back up with S and turn.'
   } else if (c.recovery && p.speed > 3) {
     c.recovery = false
@@ -616,9 +628,8 @@ function drive(dt) {
     -1,
     1,
   )
-  const brake = keys.has('Space'),
-    held = keys.has('ShiftLeft') || keys.has('ShiftRight')
-  const boost = held && !brake && p.stun <= 0
+  const brake = keys.has('Space')
+  const boost = wantsBoost() && !brake && p.stun <= 0
   if (boost && !p.boosting) {
     tone(90, 540, 0.44, 0.23, 'sawtooth')
     // A brief lens impulse on acceleration, never an additive stack on key repeat.
@@ -926,8 +937,7 @@ function update(dt) {
     keys.has('ArrowUp') ||
     keys.has('KeyS') ||
     keys.has('ArrowDown') ||
-    keys.has('ShiftLeft') ||
-    keys.has('ShiftRight') ||
+    wantsBoost() ||
     keys.has('KeyJ') ||
     g.player.jump ||
     Math.abs(stickY) > 0.05 ||
@@ -1177,10 +1187,16 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
 window.addEventListener('resize', resize)
+// A second finger can toggle Boost while the first is steering.
+$('boostKey').onpointerdown = (e) => {
+  if (state === 'play' && e.button === 0) setTouchBoost(!touchBoost)
+}
+$('boostKey').onclick = (e) => {
+  if (state === 'play' && e.detail === 0) setTouchBoost(!touchBoost)
+}
 for (const [id, key] of [
   ['hopKey', 'KeyJ'],
   ['driftKey', 'Space'],
-  ['boostKey', 'ShiftLeft'],
 ]) {
   const button = $(id)
   button.onpointerdown = (e) => {

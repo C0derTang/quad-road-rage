@@ -518,13 +518,21 @@ body:is([data-state='over'], [data-state='paused']) header {
   }
 }
 @media (pointer: coarse) {
+  :root {
+    --safe-x: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --controls-bottom: max(6%, var(--safe-bottom) + 6px);
+  }
+  header {
+    inset: max(3vh, var(--safe-top) + 6px) max(3vw, var(--safe-x) + 6px) auto;
+  }
   body[data-state='play'] #touch {
     display: flex;
     align-items: flex-end;
     position: fixed;
-    bottom: 6%;
-    left: 6%;
-    right: 6%;
+    bottom: var(--controls-bottom);
+    inset-inline: max(6%, var(--safe-x) + 8px);
     gap: 14px;
   }
   #pad,
@@ -556,11 +564,20 @@ body:is([data-state='over'], [data-state='paused']) header {
   #touch #boostKey {
     margin-bottom: 28px;
     color: var(--yellow);
+    align-content: center;
+    gap: 3px;
+  }
+  #touch #boostKey[aria-pressed='true'] {
+    background: #49f4f2;
+    color: var(--ink);
+  }
+  #boostKey[aria-pressed='true']::after {
+    content: 'ON';
+    font-size: 11px;
   }
   #boost {
     left: auto;
-    right: 5%;
-    bottom: calc(6% + 115px);
+    right: max(5%, var(--safe-x) + 8px);
     font-size: 10px;
   }
   footer,
@@ -909,7 +926,7 @@ body:is([data-mode='free'], [data-mode='daily']) #timer {
     top: 16%;
     height: max-content;
     bottom: auto;
-    right: 3vw;
+    right: max(3vw, var(--safe-x) + 6px);
   }
   #mini {
     width: clamp(72px, 12vh, 128px);
@@ -924,6 +941,12 @@ body:is([data-mode='free'], [data-mode='daily']) #timer {
   }
   #touch > * {
     pointer-events: auto;
+  }
+  #mapPage {
+    padding: max(3vh, var(--safe-top)) max(3vw, var(--safe-x) + 6px) max(3vh, var(--safe-bottom));
+  }
+  #modal :is(#switchView, #pauseMap, #home) {
+    min-height: 36px;
   }
 }
 @media (max-height: 550px) {
@@ -1030,13 +1053,8 @@ body:not([data-state='play']) #osm {
   #osm {
     top: calc(16% + clamp(72px, 12vh, 128px) + 41px);
     bottom: auto;
-    right: 3vw;
+    right: max(3vw, var(--safe-x) + 6px);
     font-size: 9px;
-  }
-}
-@media (max-height: 550px) and (pointer: coarse) {
-  #osm {
-    top: calc(36% + 35px);
   }
 }
 @media (max-aspect-ratio: 1/1) {
@@ -1123,9 +1141,6 @@ body[data-mode='late'] #timer {
   height: 2.5em;
 }
 @media (pointer: coarse) and (orientation: portrait) and (max-height: 740px) {
-  #osm {
-    top: calc(16% + clamp(72px, 12vh, 128px) + 9px);
-  }
   #place {
     display: none;
   }
@@ -1178,16 +1193,138 @@ body[data-state='play']:is([data-mode='free'], [data-mode='daily']) #timer {
 }
 
 @media (pointer: coarse) and (max-aspect-ratio: 1/1) {
+  :root {
+    --controls-bottom: max(6%, var(--safe-bottom) + 24px);
+  }
+  #radar {
+    top: max(16%, var(--safe-top) + 62px);
+  }
+  #lesson {
+    top: max(18%, var(--safe-top) + 102px);
+  }
+  #timer {
+    left: 52%;
+  }
   #osm {
     top: auto;
-    bottom: 0.5vh;
+    bottom: max(0.5vh, var(--safe-bottom));
   }
 }
-@media (pointer: coarse) and (orientation: landscape) and (max-width: 740px) {
+@media (pointer: coarse) and (max-aspect-ratio: 3/4) {
+  #branding {
+    top: max(10%, var(--safe-top) + 53px);
+    width: min(78vw, 42dvh);
+    margin-left: max(-39vw, -21dvh);
+    --menu-bottom: max(3%, var(--safe-bottom) + 10px);
+    --menu-button: min(10.5vw, 6dvh);
+  }
+  #branding .action {
+    top: auto;
+    bottom: calc(var(--menu-bottom) + 2 * var(--menu-button) + 4.5dvh);
+    font-size: min(5.8vw, 3.7dvh);
+  }
+  nav {
+    top: auto;
+    bottom: var(--menu-bottom);
+    row-gap: max(12px, 1.8dvh);
+  }
+  nav button.panel {
+    height: var(--menu-button);
+  }
+  #stats, #chaos {
+    font-size: 2.1vw;
+  }
+  #mini {
+    width: clamp(72px, 12dvh, 128px);
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 550px) {
+  :root {
+    --radar-top: max(60px, 18dvh);
+    --mini-width: 17dvh;
+  }
+  #radar {
+    top: var(--radar-top);
+  }
+  #mini {
+    width: var(--mini-width);
+  }
+  #osm {
+    top: calc(var(--radar-top) + var(--mini-width) + 46px);
+  }
   #lesson {
-    width: calc(88vw - 296px);
-    left: 47%;
+    top: max(65px, 18dvh);
+    bottom: auto;
+    left: max(3vw, var(--safe-x) + 6px);
+    transform: none;
+    width: min(32vw, 255px);
     gap: 0.45em;
-    padding: 0.75em;
+    padding: 0.6em;
+  }
+  #steps {
+    margin-bottom: 0.35em;
+  }
+  #branding {
+    width: 46dvh;
+    top: 54%;
+    transform: translate(-50%, -50%);
+  }
+  #branding .action {
+    font-size: max(14px, 4.1dvh);
+    white-space: nowrap;
+  }
+  nav {
+    gap: 10px 15px;
+    margin-top: 13px;
+  }
+  nav button.panel {
+    font-size: max(10px, 2.6dvh);
+    height: 2.9em;
+  }
+  body[data-state='paused'] #modal {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: min(410px, 76vw);
+    font-size: clamp(10px, 3dvh, 14px);
+  }
+  #modal :is(#heading, #goal, #again, #rideTools) {
+    grid-column: 1 / -1;
+  }
+  #modal #rideTools button {
+    min-height: 34px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 360px) {
+  #place {
+    display: none;
+  }
+  #osm {
+    top: calc(var(--radar-top) + var(--mini-width) + 10px);
+  }
+  #lesson {
+    font-size: 11px;
+  }
+  #choice {
+    padding: 0.55em;
+    gap: 0.5em;
+  }
+  #mapPage #places button {
+    min-height: 32px;
+    padding: 0.4em;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 310px) {
+  #branding {
+    width: 40dvh;
+  }
+  #pad {
+    width: 96px;
+    height: 96px;
+  }
+  #osm {
+    top: auto;
+    bottom: max(2px, var(--safe-bottom));
+    right: 50%;
+    transform: translateX(50%);
   }
 }

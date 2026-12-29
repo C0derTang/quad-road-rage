@@ -44,7 +44,9 @@ Press **C** for a flyover. Drag across the scene to orbit the bike and scroll to
 | F | Toggle fullscreen where supported |
 | R | Restart the current mode |
 
-On a touchscreen, push the left stick up to pedal, angle it to steer and use **Drift** and **Boost** with your other thumb. Tap **Hop** to jump or hold it to wheelie. Tap the minimap to travel or pause to change bikes in **Garage**, switch cameras or open **Report & replay**.
+On a touchscreen, push the left stick up to pedal and angle it to steer. **Tap Boost once** to keep accelerating hands-free. The button turns cyan and reads **ON**. Tap it again to turn it off. Hold **Drift** or pull the stick back to temporarily override Boost. Release to boost again immediately. Rotating your phone keeps Boost on. Pausing, opening the map or starting a new ride turns it off.
+
+Tap **Hop** to jump or hold it to wheelie. Tap the minimap to travel or pause to change bikes in **Garage**, switch cameras or open **Report & replay**.
 
 ## Read the road
 
@@ -100,6 +102,8 @@ The game uses a local [Three.js](https://threejs.org/) bundle for WebGL renderin
 The optional browser tests need Node.js, Playwright and Google Chrome. Run `node tests/smoke.cjs` or pass the live game URL as its first argument. It checks automatic first-ride tips, continuous play, saved progress, skipping, replay, scoring and race results, and verifies sustained boost, immediate boost after drifting, the church texture, the Late to Class record, the Free Ride default, survey coverage, terrain elevation, orbit controls, map travel and the playable boundary. It also steers through all 13 gates, checks bike lean and curb hops, and verifies left and right audio cues and mute behavior.
 
 Run `node tests/mayhem.cjs` for the stunt, event, combo, unlock and deterministic daily checks. Run `node tests/social.cjs` for report and clip downloads, sharing fallbacks, standings and ghost challenges across browser profiles. Both take the same optional URL. The share sheet is simulated so no messages are sent.
+
+Run `node tests/mobile.cjs [URL]` for Chrome touch emulation, two-finger steering and Boost, drift and reverse overrides, rotation, race starts and portrait and landscape HUD checks with simulated screen cutouts.
 
 ## Campus photo references
 

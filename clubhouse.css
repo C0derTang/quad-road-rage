@@ -54,14 +54,21 @@ footer {
     color: #9bfdf6;
   }
   #boost {
-    bottom: calc(6% + 144px);
+    bottom: calc(var(--controls-bottom) + 144px);
   }
 }
 @media (pointer: coarse) and (max-height: 550px) {
   #boost {
-    bottom: calc(6% + 106px);
-    right: 5vw;
+    bottom: calc(var(--controls-bottom) + 106px);
     font-size: 9px;
+  }
+  #boost div {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (max-width: 350px) {
+  #touch #hopKey {
+    right: 68px;
   }
   #boost div {
     display: none;
